@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { MotionConfig } from 'framer-motion';
 import { fetchMe } from './features/authSlice.js';
 import { fetchCart } from './features/cartSlice.js';
 import { fetchWishlist } from './features/wishlistSlice.js';
@@ -66,7 +67,7 @@ export default function App() {
   }, [user, dispatch]);
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <ScrollToTop />
       <Suspense fallback={<PageLoader />}>
         <Routes>
@@ -120,6 +121,6 @@ export default function App() {
         </Routes>
       </Suspense>
       <QuickViewModal />
-    </>
+    </MotionConfig>
   );
 }

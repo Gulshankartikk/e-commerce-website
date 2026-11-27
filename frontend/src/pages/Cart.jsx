@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { motion } from 'framer-motion';
 import { IconShoppingCart, IconTrash2, IconTag, IconX, IconArrowRight, IconPlus, IconMinus } from '../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import { updateCartItem, removeCartItem, toggleSaveForLater, applyCoupon, removeCoupon } from '../features/cartSlice.js';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
 import { formatPrice, imgUrl } from '../utils/format.js';
+import { badgeSquashStretch, exaggeratedShake } from '../utils/motion.js';
 
 /** Shopping cart styled in clean white & soft mint. */
 export default function Cart() {
@@ -15,6 +17,7 @@ export default function Cart() {
   const user = useSelector((s) => s.auth.user);
   const { cart, totals, loading } = useSelector((s) => s.cart);
   const [couponInput, setCouponInput] = useState('');
+  const [couponShakeKey, setCouponShakeKey] = useState(0);
 
   if (!user) {
     return <EmptyState icon={IconShoppingCart} title="Your cart is waiting" message="Sign in to view your cart and continue shopping." ctaText="Sign in" ctaLink="/login" />;
@@ -27,10 +30,12 @@ export default function Cart() {
     return <EmptyState icon={IconShoppingCart} title="Your cart is empty" message="Explore our electronics catalog and find something you love." ctaText="Discover products" ctaLink="/products" />;
   }
 
-  const act = async (thunkAction, successMsg) => {
+  const act = async (thunkAction, successMsg, onFail) => {
     const res = await dispatch(thunkAction);
-    if (res.error) toast.error(res.payload);
-    else if (successMsg) toast.success(successMsg);
+    if (res.error) {
+      toast.error(res.payload);
+      onFail?.();
+    } else if (successMsg) toast.success(successMsg);
   };
 
   const CartLine = ({ item, saved }) => (
@@ -107,13 +112,24 @@ export default function Cart() {
                 <button onClick={() => act(removeCoupon(), 'Coupon removed')} aria-label="Remove coupon" className="text-[#65716A] hover:text-[#B42318] p-1"><IconX size={16} /></button>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => { e.preventDefault(); if (couponInput.trim()) act(applyCoupon(couponInput.trim().toUpperCase()), 'Coupon applied!'); }}
+              <motion.form
+                key={`coupon-form-${couponShakeKey}`}
+                variants={exaggeratedShake}
+                initial="initial"
+                animate={couponShakeKey > 0 ? 'animate' : 'initial'}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (couponInput.trim()) {
+                    act(applyCoupon(couponInput.trim().toUpperCase()), 'Coupon applied!', () =>
+                      setCouponShakeKey((k) => k + 1)
+                    );
+                  }
+                }}
                 className="mb-4 flex gap-2"
               >
                 <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code (e.g. WELCOME10)" className="input-field flex-1 !py-2 text-xs uppercase" />
                 <button type="submit" className="btn-outline !px-4 !py-2 text-xs font-semibold">Apply</button>
-              </form>
+              </motion.form>
             )}
 
             <dl className="space-y-2.5 text-sm text-[#202923]">
@@ -122,7 +138,18 @@ export default function Cart() {
               {totals.freeShipping && <div className="flex justify-between text-[#168764] font-semibold"><dt>Free shipping coupon</dt><dd>Applied ✓</dd></div>}
               <div className="flex justify-between"><dt className="text-[#65716A]">Shipping</dt><dd>{totals.shippingPrice === 0 ? <span className="font-bold text-[#168764]">FREE</span> : formatPrice(totals.shippingPrice)}</dd></div>
               <div className="flex justify-between"><dt className="text-[#65716A]">GST (18%)</dt><dd>{formatPrice(totals.taxPrice)}</dd></div>
-              <div className="flex justify-between border-t border-[#E4EAE6] pt-3 text-base font-bold text-[#202923]"><dt>Total</dt><dd className="text-xl text-[#087F65]">{formatPrice(totals.totalPrice)}</dd></div>
+              <div className="flex justify-between border-t border-[#E4EAE6] pt-3 text-base font-bold text-[#202923]">
+                <dt>Total</dt>
+                <motion.dd
+                  key={totals.totalPrice}
+                  variants={badgeSquashStretch}
+                  initial="initial"
+                  animate="animate"
+                  className="text-xl text-[#087F65]"
+                >
+                  {formatPrice(totals.totalPrice)}
+                </motion.dd>
+              </div>
             </dl>
             {totals.itemsPrice < 999 && totals.itemsPrice > 0 && (
               <p className="mt-3 rounded-lg border border-[#DDEBE3] bg-[#EAF4EF] px-3 py-2 text-xs text-[#075E4B] font-medium">

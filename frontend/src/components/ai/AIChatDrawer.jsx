@@ -20,9 +20,18 @@ import {
 } from '../ui/icons.jsx';
 
 import api from '../../api/axios.js';
-import { setAiDrawer, clearAiInitialQuery } from '../../features/uiSlice.js';
+import { setAiDrawer, clearAiInitialQuery, triggerCartArc } from '../../features/uiSlice.js';
 import { addToCart } from '../../features/cartSlice.js';
 import { formatPrice, imgUrl } from '../../utils/format.js';
+import {
+  stagingBackdrop,
+  EASE_SLOW_IN_OUT,
+  anticipationHover,
+  squashTap,
+  followThroughReveal,
+  poseContainer,
+  poseCardItem,
+} from '../../utils/motion.js';
 
 const QUICK_PROMPTS = [
   'What is your return window and fee?',
@@ -201,9 +210,17 @@ export default function AIChatDrawer() {
     recognition.start();
   };
 
-  const handleAddToCart = async (product) => {
+  const handleAddToCart = async (e, product) => {
+    const rect = e.currentTarget.getBoundingClientRect();
     try {
       await dispatch(addToCart({ productId: product._id, quantity: 1 })).unwrap();
+      dispatch(
+        triggerCartArc({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          image: imgUrl(product.images?.[0]?.url),
+        })
+      );
       toast.success(`${product.name} added to cart!`);
     } catch (err) {
       toast.error(err || 'Failed to add item to cart');
@@ -216,9 +233,9 @@ export default function AIChatDrawer() {
       <div className="fixed bottom-6 right-6 z-40">
         <motion.button
           onClick={() => dispatch(setAiDrawer(true))}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="group relative flex items-center gap-2.5 rounded-full bg-[#087F65] hover:bg-[#066B55] p-3.5 sm:px-5 sm:py-3.5 font-bold text-white shadow-[0_8px_24px_rgba(8,127,101,0.35)] ring-2 ring-white/60 transition-all"
+          whileHover={anticipationHover}
+          whileTap={squashTap}
+          className="group relative flex items-center gap-2.5 rounded-full bg-[#087F65] hover:bg-[#066B55] p-3.5 sm:px-5 sm:py-3.5 font-bold text-white shadow-[0_8px_24px_rgba(8,127,101,0.35)] ring-2 ring-white/60 transition-colors"
           aria-label="Open Store Shopping Assistant"
         >
           <IconSparkles size={20} className="text-white" />
@@ -230,21 +247,22 @@ export default function AIChatDrawer() {
       <AnimatePresence>
         {aiDrawerOpen && (
           <>
-            {/* Backdrop */}
+            {/* Staging Backdrop */}
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              variants={stagingBackdrop}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               onClick={() => dispatch(setAiDrawer(false))}
               className="fixed inset-0 z-50 bg-[#202923]/40 backdrop-blur-xs"
             />
 
-            {/* Main drawer container */}
+            {/* Main drawer container (Slow In, Slow Out) */}
             <motion.aside
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              transition={{ duration: 0.34, ease: EASE_SLOW_IN_OUT }}
               className="fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white border-l border-[#E4EAE6] text-[#202923] shadow-2xl sm:w-[480px]"
             >
               {/* Deep Emerald Header */}
@@ -364,9 +382,14 @@ export default function AIChatDrawer() {
                         </ReactMarkdown>
                       </div>
 
-                      {/* Verified Citations Drawer Card */}
+                      {/* Verified Citations Drawer Card (Follow-Through) */}
                       {msg.citations && msg.citations.length > 0 && (
-                        <div className="mt-2.5 max-w-[95%] rounded-xl border border-[#DDEBE3] bg-[#EAF4EF] p-3 shadow-xs space-y-2">
+                        <motion.div
+                          variants={followThroughReveal(0.08)}
+                          initial="hidden"
+                          animate="show"
+                          className="mt-2.5 max-w-[95%] rounded-xl border border-[#DDEBE3] bg-[#EAF4EF] p-3 shadow-xs space-y-2"
+                        >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-[#075E4B]">
                               <IconCheckCircle2 size={16} className="text-[#087F65]" />
@@ -413,7 +436,7 @@ export default function AIChatDrawer() {
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </motion.div>
                       )}
 
                       {/* Abstention notice when query falls outside curated catalog */}
@@ -430,11 +453,17 @@ export default function AIChatDrawer() {
                           <p className="text-xs font-bold text-[#202923] tracking-wide">
                             Recommended Products
                           </p>
-                          <div className="grid grid-cols-2 gap-3">
+                          <motion.div
+                            variants={poseContainer}
+                            initial="hidden"
+                            animate="show"
+                            className="grid grid-cols-2 gap-3"
+                          >
                             {msg.products.map((p) => (
-                              <div
+                              <motion.div
                                 key={p._id}
-                                className="flex flex-col justify-between rounded-lg border border-[#E4EAE6] bg-[#F1F7F4] p-2.5 transition-all hover:border-[#087F65] shadow-xs"
+                                variants={poseCardItem}
+                                className="flex flex-col justify-between rounded-lg border border-[#E4EAE6] bg-[#F1F7F4] p-2.5 transition-colors hover:border-[#087F65] shadow-xs"
                               >
                                 <div>
                                   <div className="h-24 w-full rounded-md bg-white flex items-center justify-center p-2 overflow-hidden border border-[#E4EAE6]/60">
@@ -458,16 +487,18 @@ export default function AIChatDrawer() {
                                   <p className="text-xs font-bold text-[#087F65]">
                                     {formatPrice(p.price)}
                                   </p>
-                                  <button
-                                    onClick={() => handleAddToCart(p)}
+                                  <motion.button
+                                    whileHover={anticipationHover}
+                                    whileTap={squashTap}
+                                    onClick={(e) => handleAddToCart(e, p)}
                                     className="mt-2 w-full rounded-md bg-[#087F65] hover:bg-[#066B55] py-1.5 text-[11px] font-bold text-white transition-colors flex items-center justify-center gap-1.5 shadow-sm"
                                   >
                                     <IconShoppingCart size={13} /> Add to cart
-                                  </button>
+                                  </motion.button>
                                 </div>
-                              </div>
+                              </motion.div>
                             ))}
-                          </div>
+                          </motion.div>
                         </div>
                       )}
                     </div>

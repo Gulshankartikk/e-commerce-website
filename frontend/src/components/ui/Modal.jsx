@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { IconX } from './icons.jsx';
 import { useEffect } from 'react';
+import { stagingBackdrop, stagingDialog } from '../../utils/motion.js';
 
 /** Accessible animated modal. */
 export default function Modal({ open, onClose, title, children, maxWidth = 'max-w-2xl' }) {
@@ -15,14 +16,21 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
       {open && (
         <motion.div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          variants={stagingBackdrop}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           onClick={onClose}
         >
           <motion.div
-            role="dialog" aria-modal="true" aria-label={title}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             className={`bg-white border border-[#E4EAE6] shadow-xl w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl p-6 text-[#202923]`}
-            initial={{ scale: 0.92, y: 24 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 24 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+            variants={stagingDialog}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between border-b border-[#E4EAE6] pb-3">

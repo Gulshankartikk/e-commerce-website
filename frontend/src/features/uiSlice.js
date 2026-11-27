@@ -23,6 +23,8 @@ const uiSlice = createSlice({
     mobileMenuOpen: false,
     aiDrawerOpen: false,
     aiInitialQuery: '',
+    cartArc: null,
+    cartPulseKey: 0,
   },
   reducers: {
     toggleTheme: (state) => {
@@ -52,6 +54,16 @@ const uiSlice = createSlice({
       }
     },
     clearAiInitialQuery: (state) => { state.aiInitialQuery = ''; },
+    triggerCartArc: (state, action) => {
+      state.cartArc = {
+        id: Date.now() + Math.random(),
+        x: action.payload?.x ?? window.innerWidth / 2,
+        y: action.payload?.y ?? window.innerHeight / 2,
+        image: action.payload?.image || '',
+      };
+    },
+    clearCartArc: (state) => { state.cartArc = null; },
+    pulseCart: (state) => { state.cartPulseKey += 1; },
   },
 });
 
@@ -64,5 +76,8 @@ export const {
   toggleAiDrawer,
   setAiDrawer,
   clearAiInitialQuery,
+  triggerCartArc,
+  clearCartArc,
+  pulseCart,
 } = uiSlice.actions;
 export default uiSlice.reducer;

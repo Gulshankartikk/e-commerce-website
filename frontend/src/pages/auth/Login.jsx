@@ -12,6 +12,7 @@ import {
 } from '../../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import { loginUser, clearError } from '../../features/authSlice.js';
+import { exaggeratedShake } from '../../utils/motion.js';
 
 const DEMO_USERS = [
   { role: 'Admin', email: 'admin@flashshop.com', pass: 'Admin@12345', label: 'Admin', desc: 'Full store access & AI evals', icon: IconShieldCheck, color: 'border-[#087F65]/40 bg-[#EAF4EF] text-[#075E4B] hover:border-[#087F65]' },
@@ -89,7 +90,17 @@ export default function Login() {
           <span className="absolute bg-white px-3 text-xs uppercase text-[#89938D]">or sign in with email</span>
         </div>
 
-        {error && <p className="mb-4 rounded-lg bg-[#B42318]/10 border border-[#B42318]/20 px-4 py-2.5 text-sm text-[#B42318]">{error}</p>}
+        {error && (
+          <motion.p
+            key={error}
+            variants={exaggeratedShake}
+            initial="initial"
+            animate="animate"
+            className="mb-4 rounded-lg bg-[#B42318]/10 border border-[#B42318]/20 px-4 py-2.5 text-sm text-[#B42318]"
+          >
+            {error}
+          </motion.p>
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>

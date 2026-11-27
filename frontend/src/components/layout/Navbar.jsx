@@ -20,6 +20,14 @@ import { logoutUser } from '../../features/authSlice.js';
 import { resetCart, selectCartCount } from '../../features/cartSlice.js';
 import { resetWishlist } from '../../features/wishlistSlice.js';
 import { setMobileMenu, toggleAiDrawer } from '../../features/uiSlice.js';
+import {
+  SNAPPY_SPRING,
+  SNAPPY_TWEEN,
+  EASE_SLOW_IN_OUT,
+  badgeSquashStretch,
+  squashTap,
+  anticipationHover,
+} from '../../utils/motion.js';
 import useDebounce from '../../hooks/useDebounce.js';
 import api from '../../api/axios.js';
 import { formatPrice, imgUrl } from '../../utils/format.js';
@@ -32,6 +40,7 @@ export default function Navbar() {
   const cartCount = useSelector(selectCartCount);
   const wishlistCount = useSelector((s) => s.wishlist.wishlist?.products?.length || 0);
   const mobileOpen = useSelector((s) => s.ui.mobileMenuOpen);
+  const cartPulseKey = useSelector((s) => s.ui.cartPulseKey);
 
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -167,10 +176,11 @@ export default function Navbar() {
           <AnimatePresence>
             {showSuggestions && suggestions.length > 0 && (
               <motion.ul
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="absolute mt-2 w-full overflow-hidden rounded-xl bg-white border border-[#E4EAE6] py-1 shadow-[0_8px_24px_rgba(21,61,43,0.1)] z-50"
+                initial={{ opacity: 0, y: -8, scaleY: 0.94 }}
+                animate={{ opacity: 1, y: 0, scaleY: 1 }}
+                exit={{ opacity: 0, y: -6, scaleY: 0.95 }}
+                transition={SNAPPY_TWEEN}
+                className="origin-top absolute mt-2 w-full overflow-hidden rounded-xl bg-white border border-[#E4EAE6] py-1 shadow-[0_8px_24px_rgba(21,61,43,0.1)] z-50"
               >
                 {suggestions.map((s) => (
                   <li key={s._id}>
@@ -207,11 +217,19 @@ export default function Navbar() {
             aria-label="Wishlist"
             className="relative rounded-full p-2.5 text-[#075E4B] transition-colors hover:bg-[#EAF4EF] hover:text-[#066B55]"
           >
-            <IconHeart size={20} />
+            <motion.span className="inline-flex" whileHover={anticipationHover} whileTap={squashTap}>
+              <IconHeart size={20} />
+            </motion.span>
             {wishlistCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#168764] text-[10px] font-bold text-white">
+              <motion.span
+                key={`wish-${wishlistCount}`}
+                variants={badgeSquashStretch}
+                initial="initial"
+                animate="animate"
+                className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#168764] text-[10px] font-bold text-white"
+              >
                 {wishlistCount}
-              </span>
+              </motion.span>
             )}
           </Link>
 
@@ -219,13 +237,29 @@ export default function Navbar() {
           <Link
             to="/cart"
             aria-label="Cart"
+            data-cart-target="true"
             className="relative rounded-full p-2.5 text-[#075E4B] transition-colors hover:bg-[#EAF4EF] hover:text-[#066B55]"
           >
-            <IconShoppingCart size={20} />
+            <motion.span
+              key={`cart-icon-${cartPulseKey}`}
+              className="inline-flex"
+              animate={cartPulseKey > 0 ? { scale: [1, 1.24, 0.9, 1.08, 1], rotate: [0, -8, 6, 0] } : undefined}
+              transition={SNAPPY_SPRING}
+              whileHover={anticipationHover}
+              whileTap={squashTap}
+            >
+              <IconShoppingCart size={20} />
+            </motion.span>
             {cartCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#087F65] text-[10px] font-bold text-white">
+              <motion.span
+                key={`cart-${cartCount}-${cartPulseKey}`}
+                variants={badgeSquashStretch}
+                initial="initial"
+                animate="animate"
+                className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#087F65] text-[10px] font-bold text-white"
+              >
                 {cartCount}
-              </span>
+              </motion.span>
             )}
           </Link>
 
@@ -243,10 +277,11 @@ export default function Navbar() {
                 <AnimatePresence>
                   {userMenu && (
                     <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl bg-white border border-[#E4EAE6] py-1 shadow-[0_8px_24px_rgba(21,61,43,0.1)] z-50"
+                      initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                      transition={SNAPPY_TWEEN}
+                      className="origin-top-right absolute right-0 mt-2 w-56 overflow-hidden rounded-xl bg-white border border-[#E4EAE6] py-1 shadow-[0_8px_24px_rgba(21,61,43,0.1)] z-50"
                     >
                       <div className="border-b border-[#E4EAE6] px-4 py-2.5 bg-[#F1F7F4]">
                         <div className="flex items-center justify-between gap-1">
@@ -315,6 +350,7 @@ export default function Navbar() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: EASE_SLOW_IN_OUT }}
             className="overflow-hidden border-t border-[#E4EAE6] bg-white md:hidden"
           >
             <div className="space-y-1.5 px-4 py-3">

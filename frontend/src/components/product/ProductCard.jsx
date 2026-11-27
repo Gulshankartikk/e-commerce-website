@@ -1,14 +1,20 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { IconHeart, IconShoppingCart, IconEye, IconBarChart } from '../ui/icons.jsx';
 import toast from 'react-hot-toast';
 import Rating from '../ui/Rating.jsx';
+import AnimatedBurst from '../ui/AnimatedBurst.jsx';
 import { addToCart } from '../../features/cartSlice.js';
 import { toggleWishlist, selectWishlistIds } from '../../features/wishlistSlice.js';
-import { setQuickView, toggleCompare } from '../../features/uiSlice.js';
+import { setQuickView, toggleCompare, triggerCartArc } from '../../features/uiSlice.js';
 import { formatPrice, imgUrl } from '../../utils/format.js';
+import {
+  squashTap,
+  anticipationHover,
+  SNAPPY_SPRING,
+} from '../../utils/motion.js';
 
 /**
  * Clean white ProductCard with pale-mint image surface, green buttons,
@@ -35,21 +41,37 @@ function ProductCard({ product }) {
     return true;
   };
 
-  const handleAddToCart = async () => {
+  const [wishBurst, setWishBurst] = useState(0);
+
+  const handleAddToCart = async (e) => {
     if (!requireAuth()) return;
     if (product.colors?.length > 1 || product.sizes?.length) {
       navigate(`/product/${product.slug}`);
       return;
     }
+    const rect = e.currentTarget.getBoundingClientRect();
     const res = await dispatch(addToCart({ productId: product._id, quantity: 1 }));
     if (res.error) toast.error(res.payload);
-    else toast.success('Added to cart');
+    else {
+      dispatch(
+        triggerCartArc({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          image: imgUrl(product.images?.[0]),
+        })
+      );
+      toast.success('Added to cart');
+    }
   };
 
   const handleWishlist = async () => {
     if (!requireAuth()) return;
+    const wasInWishlist = inWishlist;
     const res = await dispatch(toggleWishlist(product._id));
-    if (!res.error) toast.success(inWishlist ? 'Removed from wishlist' : 'Added to wishlist');
+    if (!res.error) {
+      if (!wasInWishlist) setWishBurst((c) => c + 1);
+      toast.success(wasInWishlist ? 'Removed from wishlist' : 'Added to wishlist');
+    }
   };
 
   const handleCompare = () => {
@@ -67,7 +89,8 @@ function ProductCard({ product }) {
       initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-20px' }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-[12px] border border-[#E4EAE6] bg-white shadow-[0_4px_18px_rgba(21,61,43,0.06)] transition-all duration-200 hover:border-[#087F65]/50 hover:shadow-[0_8px_24px_rgba(21,61,43,0.12)]"
+      transition={SNAPPY_SPRING}
+      className="group relative flex h-full flex-col overflow-hidden rounded-[12px] border border-[#E4EAE6] bg-white shadow-[0_4px_18px_rgba(21,61,43,0.06)] transition-all duration-200 hover:-translate-y-1 hover:z-10 hover:border-[#087F65]/50 hover:shadow-[0_12px_28px_rgba(21,61,43,0.14)]"
     >
       {/* Top Badges & Actions */}
       <div className="absolute left-3 top-3 z-10 flex flex-col gap-1">
@@ -84,20 +107,25 @@ function ProductCard({ product }) {
       </div>
 
       <div className="absolute right-3 top-3 z-10 flex flex-col gap-1.5">
-        <button
+        <motion.button
+          whileHover={anticipationHover}
+          whileTap={squashTap}
           onClick={handleWishlist}
           aria-label="Toggle wishlist"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#65716A] shadow-sm border border-[#E4EAE6] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF]"
+          className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#65716A] shadow-sm border border-[#E4EAE6] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF]"
         >
+          <AnimatedBurst trigger={wishBurst} color="#168764" radius={20} />
           <IconHeart size={16} className={inWishlist ? 'fill-[#168764] text-[#168764]' : ''} />
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileHover={anticipationHover}
+          whileTap={squashTap}
           onClick={() => dispatch(setQuickView(product))}
           aria-label="Quick view"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#65716A] shadow-sm border border-[#E4EAE6] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF] opacity-0 group-hover:opacity-100 transition-opacity"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#65716A] shadow-sm border border-[#E4EAE6] transition-all duration-200 translate-x-2 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 hover:text-[#087F65] hover:bg-[#EAF4EF]"
         >
           <IconEye size={16} />
-        </button>
+        </motion.button>
         <button
           onClick={handleCompare}
           aria-label="Toggle compare"
@@ -163,15 +191,17 @@ function ProductCard({ product }) {
             )}
           </div>
 
-          <button
+          <motion.button
+            whileHover={product.stock === 0 ? undefined : anticipationHover}
+            whileTap={product.stock === 0 ? undefined : squashTap}
             onClick={handleAddToCart}
             disabled={product.stock === 0}
             aria-label="Add to cart"
-            className="flex items-center gap-1.5 rounded-[8px] bg-[#087F65] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#066B55] hover:shadow-[0_4px_12px_rgba(8,127,101,0.25)] active:scale-95 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-[8px] bg-[#087F65] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#066B55] hover:shadow-[0_4px_12px_rgba(8,127,101,0.25)] disabled:opacity-40"
           >
             <IconShoppingCart size={15} />
             <span>Add</span>
-          </button>
+          </motion.button>
         </div>
       </div>
     </motion.div>

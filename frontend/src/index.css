@@ -87,14 +87,15 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: #FFFFFF;
-    transition: all 0.2s ease-in-out;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease;
   }
   .btn-primary:hover {
     background-color: #066B55;
-    box-shadow: 0 4px 14px rgba(8, 127, 101, 0.25);
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 16px rgba(8, 127, 101, 0.26);
   }
   .btn-primary:active {
-    transform: scale(0.98);
+    transform: translateY(1px) scaleX(1.05) scaleY(0.92);
   }
   .btn-primary:disabled {
     opacity: 0.5;
@@ -113,15 +114,16 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: #202923;
-    transition: all 0.2s ease-in-out;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
   }
   .btn-outline:hover {
     border-color: #087F65;
     color: #087F65;
     background-color: #F1F7F4;
+    transform: translateY(-1px);
   }
   .btn-outline:active {
-    transform: scale(0.98);
+    transform: scaleX(1.04) scaleY(0.93);
   }
 
   .btn-accent {
@@ -135,10 +137,15 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: #FFFFFF;
-    transition: all 0.2s ease-in-out;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease;
   }
   .btn-accent:hover {
     background-color: #087F65;
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 16px rgba(22, 135, 100, 0.25);
+  }
+  .btn-accent:active {
+    transform: translateY(1px) scaleX(1.05) scaleY(0.92);
   }
 
   .input-field {

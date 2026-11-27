@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import {
   IconTruck,
@@ -16,6 +17,7 @@ import Breadcrumbs from '../../components/ui/Breadcrumbs.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
 import { formatDateTime, ORDER_STATUS_STEPS, STATUS_COLORS } from '../../utils/format.js';
 import { getSocket } from '../../utils/socket.js';
+import { poseContainer, poseCardItem, EASE_SLOW_IN_OUT } from '../../utils/motion.js';
 
 /** Live Customer Order Tracking page with Socket.IO real-time location & status updates. */
 export default function OrderTracking() {
@@ -219,19 +221,35 @@ export default function OrderTracking() {
             Current status: {tracking.status.replace(/-/g, ' ')}
           </div>
         ) : (
-          <div className="flex items-center">
+          <motion.div
+            variants={poseContainer}
+            initial="hidden"
+            animate="show"
+            className="flex items-center"
+          >
             {ORDER_STATUS_STEPS.map((step, i) => {
               const done = i <= currentStep;
+              const isCurrent = i === currentStep;
               return (
-                <div key={step} className="flex flex-1 items-center last:flex-none">
+                <motion.div key={step} variants={poseCardItem} className="flex flex-1 items-center last:flex-none">
                   <div className="flex flex-col items-center">
-                    <span
-                      className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-all ${
-                        done ? 'bg-[#087F65] text-white shadow-sm' : 'bg-[#E4EAE6] text-[#89938D]'
-                      }`}
-                    >
-                      {done ? <IconCheck size={16} strokeWidth={2.2} /> : i + 1}
-                    </span>
+                    <div className="relative flex items-center justify-center">
+                      {isCurrent && (
+                        <motion.span
+                          aria-hidden="true"
+                          animate={{ scale: [1, 1.45, 1], opacity: [0.55, 0, 0.55] }}
+                          transition={{ duration: 2, repeat: Infinity, ease: EASE_SLOW_IN_OUT }}
+                          className="absolute inset-0 rounded-full bg-[#087F65]"
+                        />
+                      )}
+                      <span
+                        className={`relative flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+                          done ? 'bg-[#087F65] text-white shadow-sm' : 'bg-[#E4EAE6] text-[#89938D]'
+                        }`}
+                      >
+                        {done ? <IconCheck size={16} strokeWidth={2.2} /> : i + 1}
+                      </span>
+                    </div>
                     <span
                       className={`mt-2 hidden text-[11px] capitalize sm:block ${
                         done ? 'text-[#075E4B] font-semibold' : 'text-[#89938D]'
@@ -241,12 +259,19 @@ export default function OrderTracking() {
                     </span>
                   </div>
                   {i < ORDER_STATUS_STEPS.length - 1 && (
-                    <div className={`mx-1 h-0.5 flex-1 rounded ${i < currentStep ? 'bg-[#087F65]' : 'bg-[#E4EAE6]'}`} />
+                    <div className="relative mx-1 h-0.5 flex-1 overflow-hidden rounded bg-[#E4EAE6]">
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: i < currentStep ? 1 : 0 }}
+                        transition={{ duration: 0.45, ease: EASE_SLOW_IN_OUT }}
+                        className="h-full w-full origin-left rounded bg-[#087F65]"
+                      />
+                    </div>
                   )}
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
         )}
       </div>
 

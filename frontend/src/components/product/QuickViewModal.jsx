@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import Modal from '../ui/Modal.jsx';
 import Rating from '../ui/Rating.jsx';
-import { setQuickView } from '../../features/uiSlice.js';
+import { setQuickView, triggerCartArc } from '../../features/uiSlice.js';
 import { addToCart } from '../../features/cartSlice.js';
 import { formatPrice, imgUrl } from '../../utils/format.js';
+import { anticipationHover, squashTap } from '../../utils/motion.js';
 
 /** Global quick-view modal driven by ui.quickViewProduct. */
 export default function QuickViewModal() {
@@ -18,14 +20,25 @@ export default function QuickViewModal() {
 
   const close = () => { dispatch(setQuickView(null)); setQty(1); };
 
-  const handleAdd = async () => {
+  const handleAdd = async (e) => {
     if (!user) { toast('Sign in to continue', { icon: '🔐' }); navigate('/login'); close(); return; }
     if (product.colors?.length > 1 || product.sizes?.length) {
       navigate(`/product/${product.slug}`); close(); return;
     }
+    const rect = e.currentTarget.getBoundingClientRect();
     const res = await dispatch(addToCart({ productId: product._id, quantity: qty }));
     if (res.error) toast.error(res.payload);
-    else { toast.success('Added to cart'); close(); }
+    else {
+      dispatch(
+        triggerCartArc({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          image: imgUrl(product.images?.[0]?.url),
+        })
+      );
+      toast.success('Added to cart');
+      close();
+    }
   };
 
   if (!product) return null;
@@ -47,7 +60,15 @@ export default function QuickViewModal() {
               <span className="w-8 text-center text-sm font-semibold">{qty}</span>
               <button onClick={() => setQty(Math.min(10, qty + 1))} className="px-3 py-2 hover:text-primary-300" aria-label="Increase quantity">+</button>
             </div>
-            <button onClick={handleAdd} disabled={product.stock === 0} className="btn-primary flex-1">Add to cart</button>
+            <motion.button
+              whileHover={product.stock === 0 ? undefined : anticipationHover}
+              whileTap={product.stock === 0 ? undefined : squashTap}
+              onClick={handleAdd}
+              disabled={product.stock === 0}
+              className="btn-primary flex-1"
+            >
+              Add to cart
+            </motion.button>
           </div>
           <button onClick={() => { navigate(`/product/${product.slug}`); close(); }} className="btn-outline mt-3 w-full">View full details</button>
         </div>

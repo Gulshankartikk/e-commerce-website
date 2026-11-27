@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { IconChevronDown } from '../../components/ui/icons.jsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.jsx';
+import { EASE_SLOW_IN_OUT, SNAPPY_SPRING } from '../../utils/motion.js';
 
 const FAQS = [
   { q: 'How long does delivery take?', a: 'Standard delivery takes 4–6 business days across India. Express delivery (1–2 business days) is available at checkout for ₹99. Orders above ₹999 always ship free with the standard option.' },
@@ -28,11 +29,23 @@ export default function FAQ() {
           <div key={i} className="card-surface overflow-hidden">
             <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between p-5 text-left font-semibold text-[#202923]" aria-expanded={open === i}>
               {f.q}
-              <IconChevronDown size={18} className={`shrink-0 transition-transform ${open === i ? 'rotate-180 text-[#087F65]' : 'text-[#89938D]'}`} />
+              <motion.span
+                animate={{ rotate: open === i ? 180 : 0 }}
+                transition={SNAPPY_SPRING}
+                className={`shrink-0 ${open === i ? 'text-[#087F65]' : 'text-[#89938D]'}`}
+              >
+                <IconChevronDown size={18} />
+              </motion.span>
             </button>
-            <AnimatePresence>
+            <AnimatePresence initial={false}>
               {open === i && (
-                <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.28, ease: EASE_SLOW_IN_OUT }}
+                  className="overflow-hidden"
+                >
                   <p className="px-5 pb-5 text-sm leading-relaxed text-[#65716A]">{f.a}</p>
                 </motion.div>
               )}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { motion } from 'framer-motion';
 import {
   IconHeart,
   IconShare2,
@@ -23,11 +24,17 @@ import api from '../api/axios.js';
 import Rating from '../components/ui/Rating.jsx';
 import StarInput from '../components/ui/StarInput.jsx';
 import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
+import AnimatedBurst from '../components/ui/AnimatedBurst.jsx';
 import ProductRow from '../components/product/ProductRow.jsx';
 import { DetailSkeleton } from '../components/ui/Skeletons.jsx';
 import { addToCart } from '../features/cartSlice.js';
 import { toggleWishlist, selectWishlistIds } from '../features/wishlistSlice.js';
-import { setAiDrawer, toggleCompare } from '../features/uiSlice.js';
+import { setAiDrawer, toggleCompare, triggerCartArc } from '../features/uiSlice.js';
+import {
+  anticipationHover,
+  squashTap,
+  followThroughReveal,
+} from '../utils/motion.js';
 import { formatPrice, formatDate, imgUrl } from '../utils/format.js';
 
 /** Product detail page: gallery + zoom, variants, reviews, related products. */
@@ -47,6 +54,7 @@ export default function ProductDetails() {
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState({ show: false, x: 50, y: 50 });
+  const [wishBurst, setWishBurst] = useState(0);
   const imgRef = useRef(null);
 
   // Review form state
@@ -121,12 +129,22 @@ export default function ProductDetails() {
     return true;
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (e) => {
     if (!requireAuth()) return;
     if (needsSize && !size) { toast.error('Please select a size'); return; }
+    const rect = e.currentTarget.getBoundingClientRect();
     const res = await dispatch(addToCart({ productId: product._id, quantity: qty, variant: { color, size } }));
     if (res.error) toast.error(res.payload);
-    else toast.success('Added to cart');
+    else {
+      dispatch(
+        triggerCartArc({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          image: imgUrl(product.images?.[0]?.url),
+        })
+      );
+      toast.success('Added to cart');
+    }
   };
 
   const handleBuyNow = async () => {
@@ -235,14 +253,16 @@ export default function ProductDetails() {
           {product.images?.length > 1 && (
             <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
               {product.images.map((img, i) => (
-                <button
+                <motion.button
                   key={i}
+                  whileHover={{ y: -2 }}
+                  whileTap={squashTap}
                   onClick={() => setActiveImage(i)}
-                  className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all bg-[#F1F7F4] p-1 ${i === activeImage ? 'border-[#087F65] shadow-sm' : 'border-[#E4EAE6] opacity-70 hover:opacity-100'}`}
+                  className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-colors bg-[#F1F7F4] p-1 ${i === activeImage ? 'border-[#087F65] shadow-sm' : 'border-[#E4EAE6] opacity-70 hover:opacity-100'}`}
                   aria-label={`View image ${i + 1}`}
                 >
                   <img src={imgUrl(img.url)} alt="" className="h-full w-full object-contain" />
-                </button>
+                </motion.button>
               ))}
             </div>
           )}
@@ -318,17 +338,39 @@ export default function ProductDetails() {
                 <IconPlus size={15} />
               </button>
             </div>
-            <button onClick={handleAddToCart} disabled={variantStock === 0} className="btn-primary flex-1 !py-3 sm:flex-none sm:px-8">
-              <IconShoppingCart size={18} /> Add to cart
-            </button>
-            <button onClick={handleBuyNow} disabled={variantStock === 0} className="btn-accent flex-1 !py-3 sm:flex-none sm:px-8">Buy now</button>
-            <button
-              onClick={() => requireAuth() && dispatch(toggleWishlist(product._id))}
-              aria-label="Toggle wishlist"
-              className="btn-outline !px-3.5 !py-3 hover:bg-[#EAF4EF]"
+            <motion.button
+              whileHover={variantStock === 0 ? undefined : anticipationHover}
+              whileTap={variantStock === 0 ? undefined : squashTap}
+              onClick={handleAddToCart}
+              disabled={variantStock === 0}
+              className="btn-primary flex-1 !py-3 sm:flex-none sm:px-8"
             >
+              <IconShoppingCart size={18} /> Add to cart
+            </motion.button>
+            <motion.button
+              whileHover={variantStock === 0 ? undefined : anticipationHover}
+              whileTap={variantStock === 0 ? undefined : squashTap}
+              onClick={handleBuyNow}
+              disabled={variantStock === 0}
+              className="btn-accent flex-1 !py-3 sm:flex-none sm:px-8"
+            >
+              Buy now
+            </motion.button>
+            <motion.button
+              whileHover={anticipationHover}
+              whileTap={squashTap}
+              onClick={async () => {
+                if (!requireAuth()) return;
+                const wasIn = inWishlist;
+                const res = await dispatch(toggleWishlist(product._id));
+                if (!res.error && !wasIn) setWishBurst((c) => c + 1);
+              }}
+              aria-label="Toggle wishlist"
+              className="relative btn-outline !px-3.5 !py-3 hover:bg-[#EAF4EF]"
+            >
+              <AnimatedBurst trigger={wishBurst} color="#168764" radius={22} />
               <IconHeart size={18} className={inWishlist ? 'fill-[#168764] text-[#168764]' : 'text-[#65716A]'} />
-            </button>
+            </motion.button>
             <button
               onClick={() => {
                 const inCompare = compareItems.includes(product.slug);
@@ -358,11 +400,16 @@ export default function ProductDetails() {
           </div>
 
           {/* Trust badges */}
-          <div className="mt-7 grid grid-cols-3 gap-3 border-t border-[#E4EAE6] pt-5 text-center text-xs text-[#65716A]">
+          <motion.div
+            variants={followThroughReveal(0.18)}
+            initial="hidden"
+            animate="show"
+            className="mt-7 grid grid-cols-3 gap-3 border-t border-[#E4EAE6] pt-5 text-center text-xs text-[#65716A]"
+          >
             <div className="flex flex-col items-center gap-1.5"><IconTruck size={20} className="text-[#087F65]" /> Free delivery over ₹999</div>
             <div className="flex flex-col items-center gap-1.5"><IconRefreshCw size={20} className="text-[#087F65]" /> 15-day easy returns</div>
             <div className="flex flex-col items-center gap-1.5"><IconShieldCheck size={20} className="text-[#087F65]" /> 100% Genuine product</div>
-          </div>
+          </motion.div>
         </div>
       </div>
 
