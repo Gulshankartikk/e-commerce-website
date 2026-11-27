@@ -6,9 +6,13 @@ import {
   IconMapPin,
   IconBell,
   IconLock,
+  IconRefreshCw,
+  IconEye,
 } from '../../components/ui/icons.jsx';
 import Profile from './Profile.jsx';
 import MyOrders from './MyOrders.jsx';
+import MyReturns from './MyReturns.jsx';
+import RecentlyViewed from './RecentlyViewed.jsx';
 import Addresses from './Addresses.jsx';
 import ChangePassword from './ChangePassword.jsx';
 import Notifications from './Notifications.jsx';
@@ -17,7 +21,9 @@ import Wishlist from '../Wishlist.jsx';
 const TABS = [
   { to: '', end: true, icon: IconUserRound, label: 'Profile' },
   { to: 'orders', icon: IconPackage, label: 'My Orders' },
+  { to: 'returns', icon: IconRefreshCw, label: 'Returns & Refunds' },
   { to: 'wishlist', icon: IconHeart, label: 'Wishlist' },
+  { to: 'recently-viewed', icon: IconEye, label: 'Recently Viewed' },
   { to: 'addresses', icon: IconMapPin, label: 'Addresses' },
   { to: 'notifications', icon: IconBell, label: 'Notifications' },
   { to: 'password', icon: IconLock, label: 'Password' },
@@ -46,7 +52,9 @@ export default function Dashboard() {
           <Routes>
             <Route index element={<Profile />} />
             <Route path="orders" element={<MyOrders />} />
+            <Route path="returns" element={<MyReturns />} />
             <Route path="wishlist" element={<Wishlist />} />
+            <Route path="recently-viewed" element={<RecentlyViewed />} />
             <Route path="addresses" element={<Addresses />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="password" element={<ChangePassword />} />

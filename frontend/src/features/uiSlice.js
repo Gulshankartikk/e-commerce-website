@@ -5,12 +5,21 @@ const savedTheme = localStorage.getItem('lx_theme') || 'light';
 document.documentElement.classList.toggle('light', savedTheme !== 'dark');
 document.documentElement.classList.toggle('dark', savedTheme === 'dark');
 
+const readCompareItems = () => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('lx_compare') || '[]');
+    return Array.isArray(parsed) ? parsed.filter((s) => typeof s === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
 const uiSlice = createSlice({
   name: 'ui',
   initialState: {
     theme: savedTheme,
     quickViewProduct: null, // product object shown in the QuickView modal
-    compareItems: JSON.parse(localStorage.getItem('lx_compare') || '[]'), // product slugs (max 3)
+    compareItems: readCompareItems(), // product slugs (max 3)
     mobileMenuOpen: false,
     aiDrawerOpen: false,
     aiInitialQuery: '',
@@ -26,7 +35,7 @@ const uiSlice = createSlice({
     toggleCompare: (state, action) => {
       const slug = action.payload;
       if (state.compareItems.includes(slug)) state.compareItems = state.compareItems.filter((s) => s !== slug);
-      else if (state.compareItems.length < 3) state.compareItems.push(slug);
+      else if (state.compareItems.length < 4) state.compareItems.push(slug);
       localStorage.setItem('lx_compare', JSON.stringify(state.compareItems));
     },
     clearCompare: (state) => { state.compareItems = []; localStorage.setItem('lx_compare', '[]'); },

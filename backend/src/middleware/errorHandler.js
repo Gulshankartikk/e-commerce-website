@@ -7,6 +7,7 @@ export const notFound = (req, res, next) => next(new AppError(`Route not found: 
 export const errorHandler = (err, req, res, next) => {
   let error = err;
 
+  if (err.type === 'entity.parse.failed') error = new AppError('Invalid JSON payload', 400);
   if (err.name === 'CastError') error = new AppError(`Invalid ${err.path}: ${err.value}`, 400);
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue || {})[0] || 'field';

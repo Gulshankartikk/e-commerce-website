@@ -13,6 +13,7 @@ import Banner from '../src/models/Banner.js';
 import Coupon from '../src/models/Coupon.js';
 import Review from '../src/models/Review.js';
 import AIChatSession from '../src/models/AIChat.js';
+import DeliveryAgent from '../src/models/DeliveryAgent.js';
 
 const localImg = (relPath) => ({ url: relPath, publicId: '' });
 
@@ -20,23 +21,34 @@ export const seedData = async () => {
   console.log('Seeding FlashShop demo catalog & images…');
 
   await Promise.all([
-    User.deleteMany({ email: { $in: ['admin@flashshop.com', 'demo@flashshop.com', 'seller@flashshop.com', 'manager@flashshop.com', 'admin@luxora.shop', 'demo@luxora.shop', 'seller@luxora.shop', 'manager@luxora.shop'] } }),
+    User.deleteMany({ email: { $in: ['admin@flashshop.com', 'demo@flashshop.com', 'seller@flashshop.com', 'manager@flashshop.com', 'agent@flashshop.com', 'admin@luxora.shop', 'demo@luxora.shop', 'seller@luxora.shop', 'manager@luxora.shop'] } }),
     Category.deleteMany({}), Brand.deleteMany({}), Product.deleteMany({}), Banner.deleteMany({}), Coupon.deleteMany({}),
-    Review.deleteMany({}), AIChatSession.deleteMany({}),
+    Review.deleteMany({}), AIChatSession.deleteMany({}), DeliveryAgent.deleteMany({}),
   ]);
 
   // Users (password hashing happens in the pre-save hook)
-  const [admin, demo, seller, manager] = await User.create([
+  const [admin, demo, seller, manager, agent] = await User.create([
     { name: 'FlashShop Admin', email: 'admin@flashshop.com', password: 'Admin@12345', role: 'admin', isVerified: true },
     { name: 'FlashShop Customer', email: 'demo@flashshop.com', password: 'Demo@12345', role: 'user', isVerified: true },
     { name: 'Official Seller', email: 'seller@flashshop.com', password: 'Seller@12345', role: 'seller', isVerified: true },
     { name: 'Store Manager', email: 'manager@flashshop.com', password: 'Manager@12345', role: 'manager', isVerified: true },
+    { name: 'Rohan Courier', email: 'agent@flashshop.com', password: 'Agent@12345', phone: '9820112233', role: 'delivery_agent', isVerified: true },
     // Aliases for backward compatibility with existing tests
     { name: 'Admin User', email: 'admin@luxora.shop', password: 'Admin@12345', role: 'admin', isVerified: true },
     { name: 'Demo Customer', email: 'demo@luxora.shop', password: 'Demo@12345', role: 'user', isVerified: true },
     { name: 'Seller User', email: 'seller@luxora.shop', password: 'Seller@12345', role: 'seller', isVerified: true },
     { name: 'Manager User', email: 'manager@luxora.shop', password: 'Manager@12345', role: 'manager', isVerified: true },
   ]);
+
+  await DeliveryAgent.create({
+    user: agent._id,
+    phone: '9820112233',
+    vehicleType: 'bike',
+    vehicleNumber: 'MH01FS2026',
+    hubCity: 'Mumbai',
+    servicePincodes: ['400001', '400002', '400050', '560102'],
+    isAvailable: true,
+  });
 
   const cats = await Category.create([
     { name: 'Electronics', slug: 'electronics', description: 'Audio, wearables and smart devices', image: localImg('/images/categories/cat-electronics.jpg') },
@@ -152,11 +164,18 @@ export const seedData = async () => {
     },
   ]);
 
-  await Coupon.create({
-    code: 'WELCOME10', description: '10% off your first order (max ₹500)',
-    discountType: 'percent', discountValue: 10, minOrderAmount: 999, maxDiscount: 500,
-    expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-  });
+  await Coupon.create([
+    {
+      code: 'WELCOME10', description: '10% off your first order (max ₹500)',
+      discountType: 'percent', discountValue: 10, minOrderAmount: 999, maxDiscount: 500,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+    },
+    {
+      code: 'FREESHIP', description: 'Free standard shipping on orders ₹499+',
+      discountType: 'free_shipping', discountValue: 0, minOrderAmount: 499,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+    },
+  ]);
 
   // Seed authentic verified reviews for AI review summaries and ratings
   const earbuds = products.find((p) => p.slug === 'nova-airbeat-pro-wireless-earbuds');
@@ -172,6 +191,7 @@ export const seedData = async () => {
         rating: 5,
         title: 'Incredible hybrid ANC for frequent flights',
         comment: 'Took these on a 4-hour flight and the engine drone vanished completely. Battery life easily hit 32 hours with the case, and audio clarity on calls was studio grade.',
+        isVerifiedPurchase: true,
         isApproved: true,
       },
       {
@@ -194,6 +214,7 @@ export const seedData = async () => {
         rating: 5,
         title: 'Stunning AMOLED & 13-day real battery',
         comment: 'Bright even under direct afternoon sunlight. The dual-band GPS tracks workouts with pin-point accuracy without needing my phone along.',
+        isVerifiedPurchase: true,
         isApproved: true,
       },
       {
@@ -249,6 +270,7 @@ export const seedData = async () => {
   console.log('   🛍️ Customer → demo@flashshop.com (or demo@luxora.shop)   / Demo@12345');
   console.log('   🏪 Seller   → seller@flashshop.com (or seller@luxora.shop) / Seller@12345');
   console.log('   👔 Manager  → manager@flashshop.com (or manager@luxora.shop) / Manager@12345');
+  console.log('   🚚 Agent    → agent@flashshop.com / Agent@12345');
   console.log('   🎟️ Coupon   → WELCOME10');
 };
 

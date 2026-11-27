@@ -33,7 +33,12 @@ export default function Login() {
   useEffect(() => {
     if (user) {
       toast.success(`Welcome back, ${user.name.split(' ')[0]}! (${user.role.toUpperCase()})`);
-      navigate(location.state?.from || (['admin', 'manager', 'seller'].includes(user.role) ? '/admin' : '/'), { replace: true });
+      const defaultDest = user.role === 'delivery_agent'
+        ? '/delivery'
+        : ['admin', 'manager', 'seller'].includes(user.role)
+        ? '/admin'
+        : '/';
+      navigate(location.state?.from || defaultDest, { replace: true });
     }
   }, [user, navigate, location]);
 
@@ -107,6 +112,9 @@ export default function Login() {
 
         <p className="mt-6 text-center text-sm text-[#65716A]">
           New to FlashShop? <Link to="/signup" className="font-semibold text-[#087F65] hover:underline">Create an account</Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-[#65716A]">
+          Delivery Partner? <Link to="/delivery/login" className="font-semibold text-[#075E4B] hover:underline">Open Courier Login →</Link>
         </p>
       </motion.div>
     </div>

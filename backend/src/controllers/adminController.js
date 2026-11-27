@@ -60,10 +60,13 @@ export const getUsers = catchAsync(async (req, res) => {
   const limit = 12;
   const filter = {};
   if (req.query.keyword) {
-    filter.$or = [
-      { name: { $regex: req.query.keyword, $options: 'i' } },
-      { email: { $regex: req.query.keyword, $options: 'i' } },
-    ];
+    const kw = String(req.query.keyword).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (kw) {
+      filter.$or = [
+        { name: { $regex: kw, $options: 'i' } },
+        { email: { $regex: kw, $options: 'i' } },
+      ];
+    }
   }
   const [users, total] = await Promise.all([
     User.find(filter).sort('-createdAt').skip((page - 1) * limit).limit(limit),

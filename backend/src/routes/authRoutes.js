@@ -24,5 +24,7 @@ router.post('/forgot-password', authLimiter, auth.forgotPassword);
 router.post('/reset-password/:token', authLimiter, auth.resetPassword);
 router.put('/change-password', protect, auth.changePassword);
 router.put('/profile', protect, auth.updateProfile);
+router.delete('/recently-viewed/:productId', protect, auth.removeRecentlyViewedItem);
+router.delete('/recently-viewed', protect, auth.clearRecentlyViewed);
 
 export default router;

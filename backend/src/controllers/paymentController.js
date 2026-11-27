@@ -30,7 +30,7 @@ export const createStripeIntent = catchAsync(async (req, res) => {
   const order = await Order.create(orderData);
 
   const intent = await stripe().paymentIntents.create({
-    amount: order.totalPrice * 100, // paise
+    amount: Math.round(order.totalPrice * 100), // paise
     currency: 'inr',
     metadata: { orderId: String(order._id), orderNumber: order.orderNumber, userId: String(req.user._id) },
     description: `FlashShop order ${order.orderNumber}`,
@@ -47,6 +47,7 @@ export const confirmStripePayment = catchAsync(async (req, res, next) => {
   if (!order) return next(new AppError('Order not found', 404));
   if (String(order.user) !== String(req.user._id)) return next(new AppError('Not your order', 403));
   if (order.paymentStatus === 'paid') return res.json({ success: true, order });
+  if (!order.paymentInfo?.id) return next(new AppError('Payment intent not found for this order', 400));
 
   const intent = await stripe().paymentIntents.retrieve(order.paymentInfo.id);
   if (intent.status !== 'succeeded') return next(new AppError(`Payment not completed (status: ${intent.status})`, 400));
@@ -67,7 +68,7 @@ export const createRazorpayOrder = catchAsync(async (req, res) => {
   const order = await Order.create(orderData);
 
   const rzpOrder = await razorpay().orders.create({
-    amount: order.totalPrice * 100, // paise
+    amount: Math.round(order.totalPrice * 100), // paise
     currency: 'INR',
     receipt: order.orderNumber,
     notes: { orderId: String(order._id) },
@@ -87,10 +88,19 @@ export const createRazorpayOrder = catchAsync(async (req, res) => {
 /** POST /payments/razorpay/verify — HMAC signature check, then finalize. */
 export const verifyRazorpayPayment = catchAsync(async (req, res, next) => {
   const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return next(new AppError('Missing Razorpay payment verification parameters', 400));
+  }
+  if (!process.env.RAZORPAY_KEY_SECRET) {
+    return next(new AppError('Razorpay is not configured on this server', 503));
+  }
   const order = await Order.findById(orderId);
   if (!order) return next(new AppError('Order not found', 404));
   if (String(order.user) !== String(req.user._id)) return next(new AppError('Not your order', 403));
   if (order.paymentStatus === 'paid') return res.json({ success: true, order });
+  if (order.paymentInfo?.id && order.paymentInfo.id !== razorpay_order_id) {
+    return next(new AppError('Order mismatch during payment verification', 400));
+  }
 
   const expected = crypto
     .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
@@ -115,7 +125,7 @@ export const getPaymentConfig = (req, res) => {
     success: true,
     stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY !== 'sk_test_xxx'),
     razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_ID !== 'rzp_test_xxx'),
-    razorpayKeyId: process.env.RAZORPAY_KEY_ID !== 'rzp_test_xxx' ? process.env.RAZORPAY_KEY_ID : null,
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_ID !== 'rzp_test_xxx' ? process.env.RAZORPAY_KEY_ID : null,
     cod: true,
   });
 };

@@ -9,6 +9,7 @@ router.post('/', order.createCodOrder); // COD checkout
 router.get('/my', order.getMyOrders);
 router.get('/', authorize('admin', 'manager'), order.getAllOrders);
 router.get('/:id', order.getOrder);
+router.get('/:id/tracking', order.getOrderTracking);
 router.get('/:id/invoice', order.downloadInvoice);
 router.put('/:id/cancel', order.cancelMyOrder);
 router.put('/:id/status', authorize('admin', 'manager'), order.updateOrderStatus);

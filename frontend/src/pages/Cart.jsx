@@ -20,8 +20,8 @@ export default function Cart() {
     return <EmptyState icon={IconShoppingCart} title="Your cart is waiting" message="Sign in to view your cart and continue shopping." ctaText="Sign in" ctaLink="/login" />;
   }
 
-  const activeItems = cart?.items.filter((i) => !i.savedForLater && i.product) || [];
-  const savedItems = cart?.items.filter((i) => i.savedForLater && i.product) || [];
+  const activeItems = cart?.items?.filter((i) => !i.savedForLater && i.product) || [];
+  const savedItems = cart?.items?.filter((i) => i.savedForLater && i.product) || [];
 
   if (!activeItems.length && !savedItems.length) {
     return <EmptyState icon={IconShoppingCart} title="Your cart is empty" message="Explore our electronics catalog and find something you love." ctaText="Discover products" ctaLink="/products" />;
@@ -119,6 +119,7 @@ export default function Cart() {
             <dl className="space-y-2.5 text-sm text-[#202923]">
               <div className="flex justify-between"><dt className="text-[#65716A]">Subtotal</dt><dd className="font-semibold">{formatPrice(totals.itemsPrice)}</dd></div>
               {totals.discount > 0 && <div className="flex justify-between text-[#087F65] font-semibold"><dt>Coupon discount</dt><dd>− {formatPrice(totals.discount)}</dd></div>}
+              {totals.freeShipping && <div className="flex justify-between text-[#168764] font-semibold"><dt>Free shipping coupon</dt><dd>Applied ✓</dd></div>}
               <div className="flex justify-between"><dt className="text-[#65716A]">Shipping</dt><dd>{totals.shippingPrice === 0 ? <span className="font-bold text-[#168764]">FREE</span> : formatPrice(totals.shippingPrice)}</dd></div>
               <div className="flex justify-between"><dt className="text-[#65716A]">GST (18%)</dt><dd>{formatPrice(totals.taxPrice)}</dd></div>
               <div className="flex justify-between border-t border-[#E4EAE6] pt-3 text-base font-bold text-[#202923]"><dt>Total</dt><dd className="text-xl text-[#087F65]">{formatPrice(totals.totalPrice)}</dd></div>

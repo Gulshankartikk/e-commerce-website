@@ -136,7 +136,7 @@ export default function AIChatDrawer() {
 
       setMessages((prev) => [...prev, botMessage]);
     } catch (err) {
-      const errMsg = err.response?.data?.message || 'Sorry, I encountered an issue connecting to the store copilot.';
+      const errMsg = err.data?.message || err.message || 'Sorry, I encountered an issue connecting to the store copilot.';
       setMessages((prev) => [
         ...prev,
         {
@@ -346,6 +346,10 @@ export default function AIChatDrawer() {
                                   if (href?.startsWith('product://')) {
                                     e.preventDefault();
                                     navigate(`/product/${href.replace('product://', '')}`);
+                                    dispatch(setAiDrawer(false));
+                                  } else if (href?.startsWith('/')) {
+                                    e.preventDefault();
+                                    navigate(href);
                                     dispatch(setAiDrawer(false));
                                   }
                                 }}

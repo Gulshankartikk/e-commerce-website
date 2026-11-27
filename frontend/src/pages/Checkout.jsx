@@ -38,7 +38,7 @@ export default function Checkout() {
   const [addressModal, setAddressModal] = useState(false);
   const { register, handleSubmit, reset, formState: { errors } } = useForm();
 
-  const activeItems = cart?.items.filter((i) => !i.savedForLater && i.product) || [];
+  const activeItems = cart?.items?.filter((i) => !i.savedForLater && i.product) || [];
 
   /* Load addresses; refresh totals when delivery option changes */
   useEffect(() => {

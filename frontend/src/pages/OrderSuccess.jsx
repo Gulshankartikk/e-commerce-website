@@ -51,7 +51,7 @@ export default function OrderSuccess() {
           </div>
         )}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Link to={`/dashboard/orders/${id}`} className="btn-primary flex-1 flex items-center justify-center gap-2"><IconPackage size={18} /> Track order</Link>
+          <Link to={`/track-order/${id}`} className="btn-primary flex-1 flex items-center justify-center gap-2"><IconPackage size={18} /> Track live order</Link>
           <button onClick={downloadInvoice} className="btn-outline flex-1 flex items-center justify-center gap-2"><IconDownload size={18} /> Invoice PDF</button>
         </div>
         <Link to="/products" className="mt-4 inline-block text-sm text-[#087F65] font-semibold hover:underline">Continue shopping →</Link>

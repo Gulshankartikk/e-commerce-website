@@ -10,12 +10,13 @@ import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
 import { toggleCompare, setAiDrawer } from '../features/uiSlice.js';
 import { formatPrice, imgUrl } from '../utils/format.js';
 
-/** Side-by-side comparison of up to 3 products (slugs stored in ui.compareItems). */
+/** Side-by-side comparison of 2-4 products (slugs stored in ui.compareItems). */
 export default function Compare() {
   const dispatch = useDispatch();
   const slugs = useSelector((s) => s.ui.compareItems);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [diffOnly, setDiffOnly] = useState(false);
 
   // AI Comparison state
   const [aiAnalysis, setAiAnalysis] = useState(null);
@@ -51,36 +52,71 @@ export default function Compare() {
   };
 
   if (!loading && !products.length) {
-    return <EmptyState icon={IconBarChart} title="Nothing to compare" message="Add up to 3 products to compare using the compare icon on any product card." />;
+    return <EmptyState icon={IconBarChart} title="Nothing to compare" message="Add 2 to 4 products to compare using the compare icon on any product card." />;
   }
 
+  const minPrice = products.length ? Math.min(...products.map((p) => p.price)) : 0;
+  const maxRating = products.length ? Math.max(...products.map((p) => p.ratingsAverage || 0)) : 0;
+
   const rows = [
-    { label: 'Price', render: (p) => <span className="font-bold text-[#087F65]">{formatPrice(p.price)}</span> },
-    { label: 'MRP', render: (p) => (p.mrp ? formatPrice(p.mrp) : '—') },
-    { label: 'Rating', render: (p) => <Rating value={p.ratingsAverage} count={p.ratingsCount} /> },
-    { label: 'Brand', render: (p) => p.brand?.name || '—' },
-    { label: 'Category', render: (p) => p.category?.name || '—' },
-    { label: 'Stock', render: (p) => (p.stock > 0 ? `${p.stock} available` : 'Out of stock') },
-    { label: 'Colors', render: (p) => p.colors?.join(', ') || '—' },
-    { label: 'Sizes', render: (p) => p.sizes?.join(', ') || '—' },
-    { label: 'Highlights', render: (p) => <ul className="list-inside list-disc space-y-1 text-left text-xs">{(p.highlights || []).map((h, i) => <li key={i}>{h}</li>)}</ul> },
-  ];
+    {
+      label: 'Price',
+      raw: (p) => String(p.price),
+      render: (p) => (
+        <span className={`font-bold ${products.length > 1 && p.price === minPrice ? 'text-[#168764] underline' : 'text-[#087F65]'}`}>
+          {formatPrice(p.price)} {products.length > 1 && p.price === minPrice && <span className="chip ml-1 bg-[#EAF4EF] text-[10px] text-[#075E4B]">Best</span>}
+        </span>
+      ),
+    },
+    { label: 'MRP', raw: (p) => String(p.mrp || ''), render: (p) => (p.mrp ? formatPrice(p.mrp) : '—') },
+    {
+      label: 'Rating',
+      raw: (p) => String(p.ratingsAverage || 0),
+      render: (p) => (
+        <div className="inline-flex items-center gap-1">
+          <Rating value={p.ratingsAverage} count={p.ratingsCount} />
+          {products.length > 1 && p.ratingsAverage === maxRating && maxRating > 0 && (
+            <span className="chip bg-[#EAF4EF] text-[10px] text-[#075E4B]">Top</span>
+          )}
+        </div>
+      ),
+    },
+    { label: 'Brand', raw: (p) => p.brand?.name || '', render: (p) => p.brand?.name || '—' },
+    { label: 'Category', raw: (p) => p.category?.name || '', render: (p) => p.category?.name || '—' },
+    { label: 'Stock', raw: (p) => String(p.stock > 0 ? 'in' : 'out'), render: (p) => (p.stock > 0 ? `${p.stock} available` : 'Out of stock') },
+    { label: 'Colors', raw: (p) => (p.colors || []).join(','), render: (p) => p.colors?.join(', ') || '—' },
+    { label: 'Sizes', raw: (p) => (p.sizes || []).join(','), render: (p) => p.sizes?.join(', ') || '—' },
+    { label: 'Highlights', raw: (p) => (p.highlights || []).join('|'), render: (p) => <ul className="list-inside list-disc space-y-1 text-left text-xs">{(p.highlights || []).map((h, i) => <li key={i}>{h}</li>)}</ul> },
+  ].map((r) => {
+    const vals = new Set(products.map((p) => r.raw(p)));
+    return { ...r, differs: products.length > 1 && vals.size > 1 };
+  });
+
+  const visibleRows = diffOnly ? rows.filter((r) => r.differs) : rows;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <Breadcrumbs items={[{ label: 'Compare' }]} />
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="section-title !mb-0">Compare products</h1>
-        {products.length >= 2 && (
-          <button
-            onClick={requestAiComparison}
-            disabled={aiLoading}
-            className="flex items-center gap-2 rounded-xl bg-[#087F65] hover:bg-[#066B55] px-4 py-2.5 text-xs font-bold text-white shadow-sm disabled:opacity-50 transition-all"
-          >
-            <IconSparkles size={16} className={aiLoading ? 'animate-spin' : ''} />
-            {aiLoading ? 'Analyzing Specifications...' : 'Ask AI for Recommendation'}
-          </button>
-        )}
+        <h1 className="section-title !mb-0">Compare products <span className="text-sm font-normal text-[#65716A]">({products.length}/4)</span></h1>
+        <div className="flex flex-wrap items-center gap-3">
+          {products.length >= 2 && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#E4EAE6] bg-white px-3 py-2 text-xs font-semibold text-[#202923]">
+              <input type="checkbox" checked={diffOnly} onChange={(e) => setDiffOnly(e.target.checked)} className="h-4 w-4 accent-[#087F65]" />
+              Highlight differences only
+            </label>
+          )}
+          {products.length >= 2 && (
+            <button
+              onClick={requestAiComparison}
+              disabled={aiLoading}
+              className="flex items-center gap-2 rounded-xl bg-[#087F65] hover:bg-[#066B55] px-4 py-2.5 text-xs font-bold text-white shadow-sm disabled:opacity-50 transition-all"
+            >
+              <IconSparkles size={16} className={aiLoading ? 'animate-spin' : ''} />
+              {aiLoading ? 'Analyzing Specifications...' : 'Ask AI for Recommendation'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* AI Comparison Analysis Result Card */}
@@ -168,9 +204,12 @@ export default function Compare() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.label} className="border-t border-[#E4EAE6]">
-                <td className="p-3 font-semibold text-[#65716A]">{row.label}</td>
+            {visibleRows.map((row) => (
+              <tr key={row.label} className={`border-t border-[#E4EAE6] ${row.differs ? 'bg-[#EAF4EF]/35' : ''}`}>
+                <td className="p-3 font-semibold text-[#65716A]">
+                  {row.label}
+                  {row.differs && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#087F65]" title="Differs across products" />}
+                </td>
                 {products.map((p) => <td key={p._id} className="p-3 text-center text-[#202923]">{row.render(p)}</td>)}
               </tr>
             ))}

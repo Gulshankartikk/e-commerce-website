@@ -30,7 +30,7 @@ export default function Navbar() {
   const navigate = useNavigate();
   const user = useSelector((s) => s.auth.user);
   const cartCount = useSelector(selectCartCount);
-  const wishlistCount = useSelector((s) => s.wishlist.wishlist?.products.length || 0);
+  const wishlistCount = useSelector((s) => s.wishlist.wishlist?.products?.length || 0);
   const mobileOpen = useSelector((s) => s.ui.mobileMenuOpen);
 
   const [query, setQuery] = useState('');
@@ -209,7 +209,7 @@ export default function Navbar() {
           >
             <IconHeart size={20} />
             {wishlistCount > 0 && (
-              <span className="absolute 1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#168764] text-[10px] font-bold text-white">
+              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#168764] text-[10px] font-bold text-white">
                 {wishlistCount}
               </span>
             )}
@@ -223,7 +223,7 @@ export default function Navbar() {
           >
             <IconShoppingCart size={20} />
             {cartCount > 0 && (
-              <span className="absolute 1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#087F65] text-[10px] font-bold text-white">
+              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#087F65] text-[10px] font-bold text-white">
                 {cartCount}
               </span>
             )}
@@ -238,7 +238,7 @@ export default function Navbar() {
                   aria-label="Account menu"
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-[#087F65] font-bold text-white shadow-sm hover:bg-[#066B55] transition-colors"
                 >
-                  {user.name[0].toUpperCase()}
+                  {user.name?.[0]?.toUpperCase() || 'U'}
                 </button>
                 <AnimatePresence>
                   {userMenu && (
@@ -278,6 +278,15 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#087F65] transition-colors hover:bg-[#EAF4EF]"
                         >
                           <IconLayoutDashboard size={18} className="text-[#087F65]" /> {user.role === 'admin' ? 'Admin Panel' : user.role === 'seller' ? 'Seller Panel' : 'Manager Panel'}
+                        </Link>
+                      )}
+                      {user.role === 'delivery_agent' && (
+                        <Link
+                          to="/delivery"
+                          onClick={() => setUserMenu(false)}
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#087F65] transition-colors hover:bg-[#EAF4EF]"
+                        >
+                          <IconLayoutDashboard size={18} className="text-[#087F65]" /> Delivery Partner Panel
                         </Link>
                       )}
                       <button

@@ -1,18 +1,26 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { IconDownload, IconXCircle, IconCheck } from '../../components/ui/icons.jsx';
+import { IconDownload, IconXCircle, IconCheck, IconTruck, IconRefreshCw } from '../../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import useFetch from '../../hooks/useFetch.js';
 import api from '../../api/axios.js';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
 import { formatPrice, formatDateTime, ORDER_STATUS_STEPS, STATUS_COLORS, imgUrl } from '../../utils/format.js';
 
-/** Full order view: status timeline, items, address, totals, invoice, cancel. */
+/** Full order view: status timeline, items, address, totals, invoice, cancel & return request. */
 export default function OrderDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { data, loading, refetch } = useFetch(`/orders/${id}`);
   const order = data?.order;
+
+  const [returnModal, setReturnModal] = useState(false);
+  const [returnReason, setReturnReason] = useState('defective');
+  const [returnDesc, setReturnDesc] = useState('');
+  const [returnFiles, setReturnFiles] = useState([]);
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   if (loading) return <div className="mx-auto max-w-4xl px-4 py-8"><TableSkeleton rows={5} /></div>;
   if (!order) {
@@ -25,7 +33,7 @@ export default function OrderDetails() {
   }
 
   const isCancelled = ['cancelled', 'refunded'].includes(order.status);
-  const currentStep = ORDER_STATUS_STEPS.indexOf(order.status);
+  const currentStep = ORDER_STATUS_STEPS.indexOf(order.status === 'shipped' ? 'dispatched' : order.status);
   const canCancel = ['pending', 'confirmed', 'processing'].includes(order.status);
 
   const cancelOrder = async () => {
@@ -49,6 +57,30 @@ export default function OrderDetails() {
     } catch { toast.error('Could not download the invoice'); }
   };
 
+  const submitReturn = async (e) => {
+    e.preventDefault();
+    if (!returnDesc.trim()) {
+      toast.error('Please describe the issue for your return');
+      return;
+    }
+    setSubmittingReturn(true);
+    try {
+      const fd = new FormData();
+      fd.append('orderId', order._id);
+      fd.append('reason', returnReason);
+      fd.append('description', returnDesc.trim());
+      returnFiles.forEach((f) => fd.append('images', f));
+      await api.post('/returns', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      toast.success('Return request submitted!');
+      setReturnModal(false);
+      navigate('/dashboard/returns');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSubmittingReturn(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <Breadcrumbs items={[{ label: 'My Orders', to: '/dashboard/orders' }, { label: order.orderNumber }]} />
@@ -56,11 +88,17 @@ export default function OrderDetails() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-mono text-xl font-bold">{order.orderNumber}</h1>
-          <p className="text-sm text-slate-400">Placed {formatDateTime(order.createdAt)}</p>
+          <p className="text-sm text-[#65716A]">Placed {formatDateTime(order.createdAt)}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/track-order/${id}`} className="btn-primary !py-2 text-sm"><IconTruck size={16} /> Live Tracking</Link>
           <button onClick={downloadInvoice} className="btn-outline !py-2 text-sm"><IconDownload size={16} /> Invoice</button>
-          {canCancel && <button onClick={cancelOrder} className="btn-outline !py-2 text-sm text-red-400"><IconXCircle size={16} /> Cancel order</button>}
+          {order.status === 'delivered' && (
+            <button onClick={() => setReturnModal(true)} className="btn-outline !py-2 text-sm text-[#075E4B]">
+              <IconRefreshCw size={16} /> Request Return
+            </button>
+          )}
+          {canCancel && <button onClick={cancelOrder} className="btn-outline !py-2 text-sm text-[#B42318]"><IconXCircle size={16} /> Cancel order</button>}
         </div>
       </div>
 
@@ -88,7 +126,7 @@ export default function OrderDetails() {
         )}
         {/* History log */}
         <div className="mt-5 space-y-2 border-t border-[#E4EAE6] pt-4">
-          {[...order.statusHistory].reverse().map((h, i) => (
+          {[...(order.statusHistory || [])].reverse().map((h, i) => (
             <div key={i} className="flex items-center justify-between text-xs">
               <span className="capitalize text-[#202923]">{h.note || h.status.replace(/-/g, ' ')}</span>
               <span className="text-[#65716A]">{formatDateTime(h.at)}</span>
@@ -122,24 +160,64 @@ export default function OrderDetails() {
         <div className="space-y-6">
           <div className="card-surface p-6">
             <h2 className="mb-2 font-bold">Delivery address</h2>
-            <p className="text-sm font-semibold">{order.shippingAddress.fullName}</p>
-            <p className="text-sm text-slate-400">{order.shippingAddress.line1}{order.shippingAddress.line2 && `, ${order.shippingAddress.line2}`}</p>
-            <p className="text-sm text-slate-400">{order.shippingAddress.city}, {order.shippingAddress.state} — {order.shippingAddress.pincode}</p>
-            <p className="mt-1 text-sm text-slate-400">📞 {order.shippingAddress.phone}</p>
+            <p className="text-sm font-semibold">{order.shippingAddress?.fullName}</p>
+            <p className="text-sm text-[#65716A]">{order.shippingAddress?.line1}{order.shippingAddress?.line2 && `, ${order.shippingAddress.line2}`}</p>
+            <p className="text-sm text-[#65716A]">{order.shippingAddress?.city}, {order.shippingAddress?.state} — {order.shippingAddress?.pincode}</p>
+            <p className="mt-1 text-sm text-[#65716A]">📞 {order.shippingAddress?.phone}</p>
           </div>
           <div className="card-surface p-6">
             <h2 className="mb-3 font-bold">Payment</h2>
-            <p className="text-sm uppercase text-slate-300">{order.paymentMethod} · <span className="capitalize">{order.paymentStatus}</span></p>
-            <dl className="mt-3 space-y-2 border-t border-white/10 pt-3 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-400">Subtotal</dt><dd>{formatPrice(order.itemsPrice)}</dd></div>
-              {order.discount > 0 && <div className="flex justify-between text-secondary-400"><dt>Discount</dt><dd>− {formatPrice(order.discount)}</dd></div>}
-              <div className="flex justify-between"><dt className="text-slate-400">Shipping</dt><dd>{order.shippingPrice ? formatPrice(order.shippingPrice) : 'FREE'}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-400">GST</dt><dd>{formatPrice(order.taxPrice)}</dd></div>
-              <div className="flex justify-between border-t border-white/10 pt-2 font-bold"><dt>Total</dt><dd className="text-secondary-400">{formatPrice(order.totalPrice)}</dd></div>
+            <p className="text-sm uppercase text-[#65716A]">{order.paymentMethod} · <span className="capitalize">{order.paymentStatus}</span></p>
+            <dl className="mt-3 space-y-2 border-t border-[#E4EAE6] pt-3 text-sm">
+              <div className="flex justify-between"><dt className="text-[#65716A]">Subtotal</dt><dd>{formatPrice(order.itemsPrice)}</dd></div>
+              {order.discount > 0 && <div className="flex justify-between text-[#087F65]"><dt>Discount</dt><dd>− {formatPrice(order.discount)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-[#65716A]">Shipping</dt><dd>{order.shippingPrice ? formatPrice(order.shippingPrice) : 'FREE'}</dd></div>
+              <div className="flex justify-between"><dt className="text-[#65716A]">GST</dt><dd>{formatPrice(order.taxPrice)}</dd></div>
+              <div className="flex justify-between border-t border-[#E4EAE6] pt-2 font-bold"><dt>Total</dt><dd className="text-[#087F65]">{formatPrice(order.totalPrice)}</dd></div>
             </dl>
           </div>
         </div>
       </div>
+
+      <Modal open={returnModal} onClose={() => setReturnModal(false)} title={`Request Return — ${order.orderNumber}`} maxWidth="max-w-lg">
+        <form onSubmit={submitReturn} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase text-[#202923]">Reason for Return</label>
+            <select value={returnReason} onChange={(e) => setReturnReason(e.target.value)} className="input-field">
+              <option value="defective">Defective / Not working</option>
+              <option value="damaged">Damaged on arrival</option>
+              <option value="wrong_item">Wrong item delivered</option>
+              <option value="not_as_described">Not as described</option>
+              <option value="size_fit">Size / fit issue</option>
+              <option value="changed_mind">Changed mind (₹100 return pickup fee)</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase text-[#202923]">Description</label>
+            <textarea
+              rows="3"
+              placeholder="Explain the issue or reason for returning..."
+              value={returnDesc}
+              onChange={(e) => setReturnDesc(e.target.value)}
+              className="input-field resize-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-[#65716A]">Upload photos (optional, up to 4)</label>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => setReturnFiles([...e.target.files].slice(0, 4))}
+              className="block w-full text-xs text-[#65716A] file:mr-3 file:rounded-lg file:border-0 file:bg-[#087F65] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+            />
+          </div>
+          <button type="submit" disabled={submittingReturn} className="btn-primary w-full !py-3">
+            {submittingReturn ? 'Submitting…' : 'Submit Return Request'}
+          </button>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -5,8 +5,11 @@ import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import ApiFeatures from '../utils/apiFeatures.js';
 import { storeImage, removeImage } from '../middleware/upload.js';
+import { getRatingDistribution } from './reviewController.js';
+import { getPersonalizedRecommendations, getFrequentlyBoughtTogether } from '../services/recommendationService.js';
 
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** GET /products — list with search, filters, sorting, pagination. */
 export const getProducts = catchAsync(async (req, res) => {
@@ -30,9 +33,10 @@ export const getProducts = catchAsync(async (req, res) => {
 export const getSuggestions = catchAsync(async (req, res) => {
   const kw = String(req.query.keyword || '').trim();
   if (kw.length < 2) return res.json({ success: true, suggestions: [] });
+  const safeKw = escapeRegex(kw);
   const suggestions = await Product.find({
     isActive: true,
-    $or: [{ name: { $regex: kw, $options: 'i' } }, { tags: { $regex: kw, $options: 'i' } }],
+    $or: [{ name: { $regex: safeKw, $options: 'i' } }, { tags: { $regex: safeKw, $options: 'i' } }],
   })
     .select('name slug price images ratingsAverage')
     .limit(6)
@@ -60,12 +64,16 @@ export const getProduct = catchAsync(async (req, res, next) => {
     .populate('brand', 'name slug');
   if (!product) return next(new AppError('Product not found', 404));
 
-  const [related, reviews] = await Promise.all([
-    Product.find({ category: product.category._id, _id: { $ne: product._id }, isActive: true })
-      .select('name slug price mrp images ratingsAverage ratingsCount stock')
-      .limit(8)
-      .lean({ virtuals: true }),
+  const [related, reviews, ratingDistribution, frequentlyBoughtTogether] = await Promise.all([
+    product.category?._id
+      ? Product.find({ category: product.category._id, _id: { $ne: product._id }, isActive: true })
+          .select('name slug price mrp images ratingsAverage ratingsCount stock')
+          .limit(8)
+          .lean({ virtuals: true })
+      : Promise.resolve([]),
     Review.find({ product: product._id, isApproved: true }).populate('user', 'name avatar').sort('-createdAt').limit(20),
+    getRatingDistribution(product._id),
+    getFrequentlyBoughtTogether(product._id, { limit: 4 }),
   ]);
 
   // Track recently viewed (fire and forget)
@@ -77,7 +85,15 @@ export const getProduct = catchAsync(async (req, res, next) => {
       .catch(() => {});
   }
 
-  res.json({ success: true, product, related, reviews });
+  res.json({ success: true, product, related, reviews, ratingDistribution, frequentlyBoughtTogether });
+});
+
+/** GET /products/recommendations — personalized recommendations for current user/guest. */
+export const getRecommendations = catchAsync(async (req, res) => {
+  const limit = Math.min(16, Number(req.query.limit) || 8);
+  const excludeIds = req.query.exclude ? String(req.query.exclude).split(',').filter(Boolean) : [];
+  const products = await getPersonalizedRecommendations(req.user || null, { limit, excludeIds });
+  res.json({ success: true, products });
 });
 
 /* ------------------------- ADMIN ------------------------- */
@@ -131,7 +147,12 @@ export const updateProduct = catchAsync(async (req, res, next) => {
     const uploaded = await Promise.all(req.files.map((f) => storeImage(f, 'flashshop/products')));
     body.images = [...(body.images || product.images), ...uploaded];
   }
-  if (body.name && body.name !== product.name) body.slug = slugify(body.name);
+  if (body.name && body.name !== product.name) {
+    let nextSlug = slugify(body.name);
+    const clash = await Product.findOne({ slug: nextSlug, _id: { $ne: product._id } });
+    if (clash) nextSlug = `${nextSlug}-${Date.now().toString(36)}`;
+    body.slug = nextSlug;
+  }
   if (Array.isArray(body.variants) && body.variants.length) {
     body.stock = body.variants.reduce((s, v) => s + Number(v.stock || 0), 0);
     body.colors = [...new Set(body.variants.map((v) => v.color).filter(Boolean))];

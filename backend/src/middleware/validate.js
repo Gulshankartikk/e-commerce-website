@@ -7,7 +7,7 @@ import validator from 'validator';
  */
 export const validateBody = (rules) => (req, res, next) => {
   for (const [field, rule] of Object.entries(rules)) {
-    const value = req.body[field];
+    const value = req.body?.[field];
     const empty = value === undefined || value === null || value === '';
     if (rule.required && empty) return next(new AppError(`${rule.label || field} is required`, 400));
     if (empty) continue;

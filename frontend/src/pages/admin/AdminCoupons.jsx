@@ -7,11 +7,28 @@ import Modal from '../../components/ui/Modal.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
 import { formatPrice, formatDate } from '../../utils/format.js';
 
-const EMPTY = { code: '', description: '', discountType: 'percent', discountValue: '', minOrderAmount: '', maxDiscount: '', expiresAt: '', usageLimit: '', isActive: true };
+const EMPTY = {
+  code: '',
+  description: '',
+  discountType: 'percent',
+  discountValue: '',
+  scope: 'all',
+  applicableCategories: [],
+  applicableProducts: [],
+  minOrderAmount: '',
+  maxDiscount: '',
+  startsAt: '',
+  expiresAt: '',
+  usageLimit: '',
+  perUserUsageLimit: '',
+  isActive: true,
+};
 
-/** Admin coupon management. */
+/** Admin coupon management with category/product scope, free-shipping, start date & per-user limits. */
 export default function AdminCoupons() {
   const { data, loading, refetch } = useFetch('/coupons');
+  const { data: catData } = useFetch('/categories');
+  const { data: prodData } = useFetch('/products?limit=48');
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY);
@@ -22,19 +39,43 @@ export default function AdminCoupons() {
   const openAdd = () => { setEditing(null); setForm(EMPTY); setModal(true); };
   const openEdit = (c) => {
     setEditing(c._id);
-    setForm({ ...c, expiresAt: c.expiresAt?.slice(0, 10) || '', maxDiscount: c.maxDiscount ?? '', usageLimit: c.usageLimit ?? '', minOrderAmount: c.minOrderAmount ?? '' });
+    setForm({
+      ...EMPTY,
+      ...c,
+      startsAt: c.startsAt?.slice(0, 10) || '',
+      expiresAt: c.expiresAt?.slice(0, 10) || '',
+      maxDiscount: c.maxDiscount ?? '',
+      usageLimit: c.usageLimit ?? '',
+      perUserUsageLimit: c.perUserUsageLimit ?? '',
+      minOrderAmount: c.minOrderAmount ?? '',
+      applicableCategories: (c.applicableCategories || []).map((x) => x._id || x),
+      applicableProducts: (c.applicableProducts || []).map((x) => x._id || x),
+    });
     setModal(true);
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.code || !form.discountValue || !form.expiresAt) { toast.error('Code, value and expiry are required'); return; }
+    if (!form.code || !form.expiresAt || (form.discountType !== 'free_shipping' && !form.discountValue)) {
+      toast.error('Code, value and expiry are required');
+      return;
+    }
     setSaving(true);
     const body = {
-      code: form.code.toUpperCase(), description: form.description, discountType: form.discountType,
-      discountValue: Number(form.discountValue), minOrderAmount: Number(form.minOrderAmount) || 0,
-      maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : null, expiresAt: form.expiresAt,
-      usageLimit: form.usageLimit ? Number(form.usageLimit) : null, isActive: form.isActive,
+      code: form.code.toUpperCase(),
+      description: form.description,
+      discountType: form.discountType,
+      discountValue: form.discountType === 'free_shipping' ? 0 : Number(form.discountValue),
+      scope: form.scope || 'all',
+      applicableCategories: form.scope === 'category' ? form.applicableCategories : [],
+      applicableProducts: form.scope === 'product' ? form.applicableProducts : [],
+      minOrderAmount: Number(form.minOrderAmount) || 0,
+      maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : null,
+      startsAt: form.startsAt || null,
+      expiresAt: form.expiresAt,
+      usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
+      perUserUsageLimit: form.perUserUsageLimit ? Number(form.perUserUsageLimit) : null,
+      isActive: form.isActive,
     };
     try {
       if (editing) await api.put(`/coupons/${editing}`, body);
@@ -73,7 +114,16 @@ export default function AdminCoupons() {
                 return (
                   <tr key={c._id} className="border-b border-white/5 transition-colors hover:bg-white/[0.03]">
                     <td className="p-4"><span className="font-mono font-bold text-secondary-400">{c.code}</span><p className="text-xs text-slate-500">{c.description}</p></td>
-                    <td className="p-4">{c.discountType === 'percent' ? `${c.discountValue}%${c.maxDiscount ? ` (max ${formatPrice(c.maxDiscount)})` : ''}` : formatPrice(c.discountValue)}</td>
+                    <td className="p-4">
+                      {c.discountType === 'free_shipping'
+                        ? 'Free Shipping'
+                        : c.discountType === 'percent'
+                        ? `${c.discountValue}%${c.maxDiscount ? ` (max ${formatPrice(c.maxDiscount)})` : ''}`
+                        : formatPrice(c.discountValue)}
+                      {c.scope && c.scope !== 'all' && (
+                        <span className="ml-1.5 chip bg-[#EAF4EF] text-[10px] text-[#075E4B] capitalize">{c.scope}</span>
+                      )}
+                    </td>
                     <td className="p-4">{c.minOrderAmount ? formatPrice(c.minOrderAmount) : '—'}</td>
                     <td className="p-4">{c.usedCount}{c.usageLimit ? ` / ${c.usageLimit}` : ''}</td>
                     <td className="p-4 text-slate-400">{formatDate(c.expiresAt)}</td>
@@ -100,15 +150,52 @@ export default function AdminCoupons() {
           <select value={form.discountType} onChange={set('discountType')} className="input-field" aria-label="Discount type">
             <option value="percent">Percent (%)</option>
             <option value="flat">Flat (₹)</option>
+            <option value="free_shipping">Free Shipping</option>
           </select>
-          <input type="number" min="1" placeholder={form.discountType === 'percent' ? 'Discount % *' : 'Discount ₹ *'} value={form.discountValue} onChange={set('discountValue')} className="input-field" />
+          {form.discountType !== 'free_shipping' && (
+            <input type="number" min="1" placeholder={form.discountType === 'percent' ? 'Discount % *' : 'Discount ₹ *'} value={form.discountValue} onChange={set('discountValue')} className="input-field" />
+          )}
+          <select value={form.scope} onChange={set('scope')} className="input-field" aria-label="Coupon scope">
+            <option value="all">All products</option>
+            <option value="category">Specific categories</option>
+            <option value="product">Specific products</option>
+          </select>
+          {form.scope === 'category' && (
+            <select
+              multiple
+              value={form.applicableCategories}
+              onChange={(e) => setForm({ ...form, applicableCategories: [...e.target.selectedOptions].map((o) => o.value) })}
+              className="input-field sm:col-span-2 h-24"
+            >
+              {(catData?.categories || []).map((cat) => (
+                <option key={cat._id} value={cat._id}>{cat.name}</option>
+              ))}
+            </select>
+          )}
+          {form.scope === 'product' && (
+            <select
+              multiple
+              value={form.applicableProducts}
+              onChange={(e) => setForm({ ...form, applicableProducts: [...e.target.selectedOptions].map((o) => o.value) })}
+              className="input-field sm:col-span-2 h-28"
+            >
+              {(prodData?.products || []).map((prod) => (
+                <option key={prod._id} value={prod._id}>{prod.name}</option>
+              ))}
+            </select>
+          )}
           <input type="number" min="0" placeholder="Min order amount (₹)" value={form.minOrderAmount} onChange={set('minOrderAmount')} className="input-field" />
           {form.discountType === 'percent' && (
             <input type="number" min="0" placeholder="Max discount cap (₹)" value={form.maxDiscount} onChange={set('maxDiscount')} className="input-field" />
           )}
-          <input type="number" min="0" placeholder="Usage limit (blank = unlimited)" value={form.usageLimit} onChange={set('usageLimit')} className="input-field" />
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs text-slate-400">Expiry date *</label>
+          <input type="number" min="0" placeholder="Total usage limit (blank = unlimited)" value={form.usageLimit} onChange={set('usageLimit')} className="input-field" />
+          <input type="number" min="0" placeholder="Per-user usage limit (blank = unlimited)" value={form.perUserUsageLimit} onChange={set('perUserUsageLimit')} className="input-field" />
+          <div>
+            <label className="mb-1 block text-xs text-[#65716A]">Start date (optional)</label>
+            <input type="date" value={form.startsAt} onChange={set('startsAt')} className="input-field" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-[#65716A]">Expiry date *</label>
             <input type="date" value={form.expiresAt} onChange={set('expiresAt')} className="input-field" />
           </div>
           <input placeholder="Description (shown to admins)" value={form.description} onChange={set('description')} className="input-field sm:col-span-2" />

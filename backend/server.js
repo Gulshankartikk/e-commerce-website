@@ -31,8 +31,11 @@ import bannerRoutes from './src/routes/bannerRoutes.js';
 import notificationRoutes from './src/routes/notificationRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
 import aiRoutes from './src/routes/aiRoutes.js';
+import deliveryRoutes from './src/routes/deliveryRoutes.js';
+import returnRoutes from './src/routes/returnRoutes.js';
 import Product from './src/models/Product.js';
 import { seedData } from './seed/seed.js';
+import { setupSocketHandlers } from './src/services/socketService.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -62,16 +65,11 @@ const corsOriginDelegate = (origin, callback) => {
   return callback(new Error(`CORS policy blocked origin: ${origin}`));
 };
 
-/* ---------- Socket.io: real-time notifications ---------- */
+/* ---------- Socket.io: authenticated real-time tracking & notifications ---------- */
 const io = new SocketServer(server, {
   cors: { origin: corsOriginDelegate, credentials: true },
 });
-io.on('connection', (socket) => {
-  // Clients join a private room keyed by their user id after login
-  socket.on('join', (userId) => {
-    if (typeof userId === 'string' && userId.length < 40) socket.join(`user:${userId}`);
-  });
-});
+setupSocketHandlers(io);
 // Make io available to controllers via req.app.get('io')
 app.set('io', io);
 
@@ -132,6 +130,8 @@ app.use(`${API}/banners`, bannerRoutes);
 app.use(`${API}/notifications`, notificationRoutes);
 app.use(`${API}/admin`, adminRoutes);
 app.use(`${API}/ai`, aiRoutes);
+app.use(`${API}/delivery`, deliveryRoutes);
+app.use(`${API}/returns`, returnRoutes);
 
 // Optional helper to populate initial catalog on remote deployments
 app.get(`${API}/seed-database`, async (req, res) => {
@@ -175,15 +175,15 @@ if (!process.env.VERCEL) {
 
 const start = async () => {
   configureCloudinary();
-  await connectDB();
   try {
+    await connectDB();
     const productCount = await Product.countDocuments();
     if (productCount === 0) {
       console.log('🌱 Catalog is empty. Auto-seeding FlashShop demo products & accounts...');
       await seedData();
     }
-  } catch (seedErr) {
-    console.warn('⚠️ Auto-seed check warning:', seedErr.message);
+  } catch (err) {
+    console.warn('⚠️ Startup DB/seed check warning:', err.message);
   }
 };
 start();

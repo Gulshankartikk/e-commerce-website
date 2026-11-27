@@ -14,7 +14,7 @@ export const generateInvoicePDF = (order, res) => {
   doc.fontSize(10).font('Helvetica').fillColor('#334155')
     .text(`Invoice #: ${order.orderNumber}`, 400, 75, { align: 'right' })
     .text(`Date: ${new Date(order.createdAt).toLocaleDateString('en-IN')}`, 400, 90, { align: 'right' })
-    .text(`Payment: ${order.paymentMethod.toUpperCase()} (${order.paymentStatus})`, 400, 105, { align: 'right' });
+    .text(`Payment: ${(order.paymentMethod || 'cod').toUpperCase()} (${order.paymentStatus || 'pending'})`, 400, 105, { align: 'right' });
 
   // Bill to
   const a = order.shippingAddress || {};

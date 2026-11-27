@@ -6,6 +6,7 @@ const router = Router();
 router.use(protect);
 
 router.get('/', wl.getWishlist);
+router.post('/:productId/move-to-cart', wl.moveWishlistItemToCart);
 router.post('/:productId', wl.toggleWishlist);
 
 export default router;

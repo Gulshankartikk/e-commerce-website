@@ -30,19 +30,44 @@ const PAGES = {
     ],
   },
   returns: {
-    title: 'Return Policy',
+    title: 'Return & Refund Policy',
     sections: [
-      { h: '7-day easy returns', p: 'Most items can be returned within 7 days of delivery for a full refund — unused, with tags and original packaging. Start a return from My Orders and we will arrange doorstep pickup.' },
-      { h: 'Non-returnable items', p: 'For hygiene reasons, earphones with opened seals, innerwear, and personal-care items cannot be returned unless defective on arrival.' },
-      { h: 'Refund timelines', p: 'Refunds are issued to the original payment method within 5–7 business days after the returned item passes inspection. COD orders are refunded via bank transfer or store credit — your choice.' },
-      { h: 'Damaged or wrong items', p: 'If your order arrives damaged or incorrect, contact us within 48 hours with photos. We will ship a replacement immediately or refund in full, including shipping.' },
+      { h: '15-day easy returns', p: 'Most items can be returned within 15 days of delivery for a full refund — unused, with tags, manuals, and original packaging. Start a return directly from My Orders and we will arrange doorstep pickup.' },
+      { h: 'Return shipping fees', p: 'For defective, damaged, or incorrect items, FlashShop covers 100% of return pickup logistics. For voluntary buyer-remorse returns, a nominal ₹100 reverse-shipping fee is deducted from the refund.' },
+      { h: 'Refund timelines', p: 'Once inspected (24–48 hours), prepaid refunds are credited within 3–5 business days. COD orders are refunded via instant Store Credit or NEFT/UPI bank transfer within 3 business days.' },
+      { h: 'Non-returnable items', p: 'Personalized items, unsealed intimate wear, and Final Clearance items cannot be returned unless defective on arrival.' },
+    ],
+  },
+  shipping: {
+    title: 'Shipping & Delivery Guidelines',
+    sections: [
+      { h: 'Shipping rates & free threshold', p: 'FlashShop provides free standard shipping on all domestic orders of ₹999 or more. Orders below ₹999 incur a flat standard shipping charge, and Express 2-day delivery is available at checkout.' },
+      { h: 'Dispatch & transit timelines', p: 'In-stock orders placed before 3:00 PM IST (Mon–Sat) ship within 24 hours. Delivery takes 2–3 business days in metros, 4–6 business days in Tier 2/3 cities, and 6–8 days in remote regions.' },
+      { h: 'Damaged or tampered parcels', p: 'If an outer package arrives visibly opened or tampered with, refuse delivery or record a quick unboxing video and notify support within 24 hours with your order number.' },
+    ],
+  },
+  warranty: {
+    title: '1-Year Hardware Warranty',
+    sections: [
+      { h: 'Warranty coverage', p: 'All FlashShop electronics and smart gadgets (including Nova audio and Pulse smartwatches) carry a 1-Year Comprehensive Manufacturer Warranty from the date of delivery.' },
+      { h: 'What is covered', p: 'Internal component failures, audio driver/mic defects, Bluetooth or mainboard issues, charging dock faults, and battery capacity dropping below 70% within 1 year.' },
+      { h: 'What is not covered', p: 'Accidental drops, physical cracks, liquid submersion beyond stated IP ratings, unauthorized repairs, and normal cosmetic wear.' },
+      { h: 'Filing a warranty claim', p: 'Email support@flashshop.com with your Order ID and a 30-second video of the issue. Our team responds within 24 business hours with troubleshooting or complimentary pickup.' },
+    ],
+  },
+  payments: {
+    title: 'Payment Methods & Security',
+    sections: [
+      { h: 'Supported payment options', p: 'We accept UPI (Google Pay, PhonePe, Paytm, BHIM), Visa/MasterCard/RuPay/Amex cards with 3D Secure, Net Banking via Razorpay/Stripe, and Cash on Delivery (COD) on eligible orders.' },
+      { h: 'Zero card data storage', p: 'FlashShop never stores your card numbers, CVV, or banking credentials. All transactions are processed over 256-bit encrypted PCI-DSS Level 1 compliant gateways.' },
+      { h: 'Failed transactions', p: 'If your account is debited during a network disruption without order confirmation, your bank automatically reverses the amount within 24–48 hours.' },
     ],
   },
 };
 
 /** Renders one of the static content pages. */
 export default function StaticPage({ page }) {
-  const content = PAGES[page];
+  const content = PAGES[page] || PAGES.about;
   useEffect(() => { document.title = `${content.title} — FlashShop`; }, [content]);
 
   return (

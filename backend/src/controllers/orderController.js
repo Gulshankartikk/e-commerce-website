@@ -1,13 +1,18 @@
-import Order from '../models/Order.js';
+import Order, { ORDER_STATUSES } from '../models/Order.js';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import Coupon from '../models/Coupon.js';
 import Notification from '../models/Notification.js';
+import DeliveryAgent from '../models/DeliveryAgent.js';
+import DeliveryAssignment from '../models/DeliveryAssignment.js';
+import DeliveryLocation from '../models/DeliveryLocation.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import { computeTotals } from './cartController.js';
 import { generateInvoicePDF } from '../utils/invoice.js';
 import { sendEmail, emailTemplate } from '../utils/sendEmail.js';
+import { isValidOrderTransition, emitOrderUpdate } from '../services/deliveryService.js';
+import { issueDeliveryOtp } from '../services/otpService.js';
 
 const CART_POPULATE = { path: 'items.product', select: 'name slug price mrp images stock isActive' };
 
@@ -67,10 +72,19 @@ export const finalizeOrder = async (order, cart) => {
       Product.findByIdAndUpdate(i.product, { $inc: { stock: -i.quantity, sold: i.quantity } })
     )
   );
-  if (order.couponCode) await Coupon.findOneAndUpdate({ code: order.couponCode }, { $inc: { usedCount: 1 } });
+  if (order.couponCode) {
+    const coupon = await Coupon.findOne({ code: order.couponCode });
+    if (coupon) {
+      coupon.usedCount += 1;
+      const existingRedeemer = coupon.redeemedBy.find((r) => String(r.user) === String(order.user));
+      if (existingRedeemer) existingRedeemer.count += 1;
+      else coupon.redeemedBy.push({ user: order.user, count: 1 });
+      await coupon.save();
+    }
+  }
   if (cart) {
     cart.items = cart.items.filter((i) => i.savedForLater);
-    cart.coupon = { code: null, discount: 0 };
+    cart.coupon = { code: null, discount: 0, freeShipping: false };
     await cart.save();
   }
   await Notification.create({
@@ -120,14 +134,78 @@ export const getMyOrders = catchAsync(async (req, res) => {
   res.json({ success: true, orders, total, pages: Math.ceil(total / limit) });
 });
 
-/** GET /orders/:id — owner or admin/manager. */
+/** GET /orders/:id — owner, assigned delivery agent, or admin/manager. */
 export const getOrder = catchAsync(async (req, res, next) => {
-  const order = await Order.findById(req.params.id).populate('user', 'name email');
+  const order = await Order.findById(req.params.id)
+    .populate('user', 'name email')
+    .populate('assignedAgent', 'name phone');
   if (!order) return next(new AppError('Order not found', 404));
-  if (String(order.user?._id || order.user) !== String(req.user._id) && !['admin', 'manager'].includes(req.user.role)) {
+  const isOwner = String(order.user?._id || order.user) === String(req.user._id);
+  const isAgent = order.assignedAgent && String(order.assignedAgent._id || order.assignedAgent) === String(req.user._id);
+  if (!isOwner && !isAgent && !['admin', 'manager'].includes(req.user.role)) {
     return next(new AppError('You do not have access to this order', 403));
   }
   res.json({ success: true, order });
+});
+
+/** GET /orders/:id/tracking — live tracking state, route history, and agent details. */
+export const getOrderTracking = catchAsync(async (req, res, next) => {
+  const order = await Order.findById(req.params.id)
+    .populate('user', 'name email')
+    .populate('assignedAgent', 'name phone');
+  if (!order) return next(new AppError('Order not found', 404));
+
+  const isOwner = String(order.user?._id || order.user) === String(req.user._id);
+  const isAgent = order.assignedAgent && String(order.assignedAgent._id || order.assignedAgent) === String(req.user._id);
+  if (!isOwner && !isAgent && !['admin', 'manager'].includes(req.user.role)) {
+    return next(new AppError('You do not have access to track this order', 403));
+  }
+
+  const [agentProfile, assignment, locations] = await Promise.all([
+    order.assignedAgent ? DeliveryAgent.findOne({ user: order.assignedAgent._id }).select('vehicleType vehicleNumber hubCity phone isAvailable').lean() : null,
+    DeliveryAssignment.findOne({ order: order._id }).sort('-createdAt').select('status assignedAt respondedAt pickedUpAt completedAt otpVerified otpVerifiedAt').lean(),
+    DeliveryLocation.find({ order: order._id }).sort('-recordedAt').limit(40).lean(),
+  ]);
+
+  const activeDelivery = ['dispatched', 'shipped', 'out-for-delivery'].includes(order.status);
+
+  res.json({
+    success: true,
+    tracking: {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      deliveryAssignmentStatus: order.deliveryAssignmentStatus,
+      deliveryOption: order.deliveryOption,
+      estimatedDeliveryAt: order.estimatedDeliveryAt,
+      dispatchedAt: order.dispatchedAt,
+      outForDeliveryAt: order.outForDeliveryAt,
+      deliveredAt: order.deliveredAt,
+      statusHistory: order.statusHistory,
+      shippingAddress: {
+        fullName: order.shippingAddress?.fullName,
+        city: order.shippingAddress?.city,
+        state: order.shippingAddress?.state,
+        pincode: order.shippingAddress?.pincode,
+      },
+      trackingActive: Boolean(order.trackingMeta?.trackingActive && activeDelivery),
+      trackingMeta: order.trackingMeta,
+      otpRequired: activeDelivery,
+      otpVerified: Boolean(order.deliveryOtp?.verifiedAt),
+      otpVerifiedAt: order.deliveryOtp?.verifiedAt || null,
+      agent: order.assignedAgent
+        ? {
+            name: order.assignedAgent.name,
+            vehicleType: agentProfile?.vehicleType || 'bike',
+            vehicleNumber: agentProfile?.vehicleNumber || '',
+            hubCity: agentProfile?.hubCity || '',
+            phone: activeDelivery ? agentProfile?.phone || order.assignedAgent.phone || '' : '',
+          }
+        : null,
+      assignment,
+      locations: locations.reverse(),
+    },
+  });
 });
 
 /** GET /orders/:id/invoice — streams a PDF. */
@@ -148,11 +226,14 @@ export const cancelMyOrder = catchAsync(async (req, res, next) => {
   if (!['pending', 'confirmed', 'processing'].includes(order.status)) {
     return next(new AppError('This order can no longer be cancelled', 400));
   }
+  const wasFinalized = order.status !== 'pending' || order.paymentMethod === 'cod' || order.paymentStatus === 'paid';
   order.status = 'cancelled';
   order.cancelledAt = new Date();
   order.statusHistory.push({ status: 'cancelled', note: 'Cancelled by customer' });
-  // Restock
-  await Promise.all(order.items.map((i) => Product.findByIdAndUpdate(i.product, { $inc: { stock: i.quantity, sold: -i.quantity } })));
+  // Restock only if stock was previously deducted
+  if (wasFinalized) {
+    await Promise.all(order.items.map((i) => Product.findByIdAndUpdate(i.product, { $inc: { stock: i.quantity, sold: -i.quantity } })));
+  }
   await order.save();
   await Notification.create({
     user: order.user, title: 'Order cancelled', type: 'order',
@@ -171,7 +252,12 @@ export const getAllOrders = catchAsync(async (req, res) => {
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
   const [orders, total] = await Promise.all([
-    Order.find(filter).populate('user', 'name email').sort('-createdAt').skip((page - 1) * limit).limit(limit),
+    Order.find(filter)
+      .populate('user', 'name email')
+      .populate('assignedAgent', 'name email phone')
+      .sort('-createdAt')
+      .skip((page - 1) * limit)
+      .limit(limit),
     Order.countDocuments(filter),
   ]);
   res.json({ success: true, orders, total, pages: Math.ceil(total / limit) });
@@ -180,31 +266,77 @@ export const getAllOrders = catchAsync(async (req, res) => {
 /** PUT /orders/:id/status (admin) */
 export const updateOrderStatus = catchAsync(async (req, res, next) => {
   const { status, note } = req.body;
-  const order = await Order.findById(req.params.id);
+  if (!ORDER_STATUSES.includes(status)) return next(new AppError('Invalid order status', 400));
+  const order = await Order.findById(req.params.id).populate('user', 'name email');
   if (!order) return next(new AppError('Order not found', 404));
-  if (['cancelled', 'refunded'].includes(order.status)) return next(new AppError(`Order is already ${order.status}`, 400));
+  if (['cancelled', 'refunded'].includes(order.status) && order.status !== status) {
+    return next(new AppError(`Order is already ${order.status}`, 400));
+  }
+  if (!isValidOrderTransition(order.status, status)) {
+    return next(new AppError(`Invalid order status transition from "${order.status}" to "${status}"`, 400));
+  }
+  if (status === 'delivered' && !order.deliveryOtp?.verifiedAt) {
+    return next(new AppError('Delivery OTP verification is required before marking an order as delivered', 400));
+  }
 
+  const now = new Date();
+  const wasFinalized = order.status !== 'pending' || order.paymentMethod === 'cod' || order.paymentStatus === 'paid';
   order.status = status;
-  order.statusHistory.push({ status, note: note || `Status updated to ${status}` });
+  order.statusHistory.push({ status, note: note || `Status updated to ${status}`, updatedBy: req.user._id });
+  if (status === 'dispatched') {
+    order.dispatchedAt = order.dispatchedAt || now;
+    order.trackingMeta = { ...(order.trackingMeta?.toObject?.() || order.trackingMeta || {}), trackingActive: true };
+  }
+  if (status === 'out-for-delivery') {
+    order.outForDeliveryAt = now;
+    order.deliveryAssignmentStatus = 'out-for-delivery';
+    order.trackingMeta = { ...(order.trackingMeta?.toObject?.() || order.trackingMeta || {}), trackingActive: true };
+    await issueDeliveryOtp(order, order.user, { ignoreCooldown: true }).catch((e) => console.warn('OTP issue warning:', e.message));
+  }
   if (status === 'delivered') {
-    order.deliveredAt = new Date();
+    order.deliveredAt = now;
+    order.deliveryAssignmentStatus = 'delivered';
+    order.trackingMeta = { ...(order.trackingMeta?.toObject?.() || order.trackingMeta || {}), trackingActive: false };
     if (order.paymentMethod === 'cod') order.paymentStatus = 'paid';
   }
   if (status === 'cancelled') {
-    order.cancelledAt = new Date();
-    await Promise.all(order.items.map((i) => Product.findByIdAndUpdate(i.product, { $inc: { stock: i.quantity, sold: -i.quantity } })));
+    order.cancelledAt = now;
+    order.deliveryAssignmentStatus = 'cancelled';
+    order.trackingMeta = { ...(order.trackingMeta?.toObject?.() || order.trackingMeta || {}), trackingActive: false };
+    await DeliveryAssignment.updateMany(
+      { order: order._id, status: { $in: ['assignment-pending', 'assignment-accepted', 'out-for-delivery'] } },
+      { status: 'cancelled' }
+    );
+    if (wasFinalized) {
+      await Promise.all(order.items.map((i) => Product.findByIdAndUpdate(i.product, { $inc: { stock: i.quantity, sold: -i.quantity } })));
+    }
   }
   if (status === 'refunded') order.paymentStatus = 'refunded';
   await order.save();
 
   const titles = {
-    confirmed: 'Order confirmed', processing: 'Order is being packed', shipped: 'Order shipped 🚚',
-    'out-for-delivery': 'Out for delivery 📦', delivered: 'Order delivered ✅', cancelled: 'Order cancelled', refunded: 'Refund processed 💸',
+    confirmed: 'Order confirmed',
+    processing: 'Order is being packed',
+    packed: 'Order packed 📦',
+    dispatched: 'Order dispatched 🚚',
+    shipped: 'Order shipped 🚚',
+    'out-for-delivery': 'Out for delivery 📦',
+    delivered: 'Order delivered ✅',
+    'delivery-failed': 'Delivery attempt failed',
+    'delivery-rescheduled': 'Delivery rescheduled',
+    cancelled: 'Order cancelled',
+    'return-requested': 'Return requested',
+    returned: 'Order returned',
+    refunded: 'Refund processed 💸',
   };
   await Notification.create({
-    user: order.user, title: titles[status] || 'Order update', type: 'order',
+    user: order.user?._id || order.user,
+    title: titles[status] || 'Order update',
+    type: 'order',
     message: `Order ${order.orderNumber}: ${note || titles[status] || status}`,
-    link: `/dashboard/orders/${order._id}`,
+    link: `/track-order/${order._id}`,
   });
+
+  emitOrderUpdate(req.app.get('io'), order);
   res.json({ success: true, order });
 });

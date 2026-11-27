@@ -118,20 +118,43 @@ export const resetPassword = catchAsync(async (req, res, next) => {
 /** PUT /auth/change-password */
 export const changePassword = catchAsync(async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return next(new AppError('Current password and new password are required', 400));
+  }
   const user = await User.findById(req.user._id).select('+password');
   if (!(await user.comparePassword(currentPassword))) {
     return next(new AppError('Current password is incorrect', 401));
   }
-  if (!newPassword || newPassword.length < 8) return next(new AppError('New password must be at least 8 characters', 400));
+  if (String(newPassword).length < 8) return next(new AppError('New password must be at least 8 characters', 400));
   user.password = newPassword;
   await user.save();
   sendToken(user, 200, res);
 });
 
 /** PUT /auth/profile — update name/avatar. */
-export const updateProfile = catchAsync(async (req, res) => {
+export const updateProfile = catchAsync(async (req, res, next) => {
   const updates = {};
-  if (req.body.name) updates.name = req.body.name;
+  if (req.body.name !== undefined) {
+    const trimmed = String(req.body.name).trim();
+    if (trimmed.length < 2) return next(new AppError('Name must be at least 2 characters', 400));
+    updates.name = trimmed;
+  }
   const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true, runValidators: true });
   res.json({ success: true, user });
+});
+
+/** DELETE /auth/recently-viewed/:productId — remove one browsing history entry. */
+export const removeRecentlyViewedItem = catchAsync(async (req, res) => {
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $pull: { recentlyViewed: req.params.productId } },
+    { new: true }
+  ).populate('recentlyViewed', 'name slug price mrp images ratingsAverage');
+  res.json({ success: true, recentlyViewed: user?.recentlyViewed || [] });
+});
+
+/** DELETE /auth/recently-viewed — clear entire browsing history. */
+export const clearRecentlyViewed = catchAsync(async (req, res) => {
+  await User.findByIdAndUpdate(req.user._id, { $set: { recentlyViewed: [] } });
+  res.json({ success: true, recentlyViewed: [] });
 });

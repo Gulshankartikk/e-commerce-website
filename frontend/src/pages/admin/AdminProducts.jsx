@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { IconPlus, IconEdit, IconTrash2, IconSearch } from '../../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import useFetch from '../../hooks/useFetch.js';
@@ -13,6 +14,8 @@ const EMPTY_FORM = { name: '', description: '', price: '', mrp: '', stock: '', c
 
 /** Admin product management: paginated table + create/edit modal with multi-image upload. */
 export default function AdminProducts() {
+  const user = useSelector((s) => s.auth.user);
+  const canDelete = ['admin', 'manager'].includes(user?.role);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 400);
@@ -33,7 +36,7 @@ export default function AdminProducts() {
     setEditing(p);
     setForm({
       name: p.name, description: p.description, price: p.price, mrp: p.mrp || '', stock: p.stock,
-      category: p.category?._id || p.category, brand: p.brand?._id || p.brand,
+      category: p.category?._id || p.category || '', brand: p.brand?._id || p.brand || '',
       highlights: (p.highlights || []).join('\n'), colors: (p.colors || []).join(', '),
       sizes: (p.sizes || []).join(', '), tags: (p.tags || []).join(', '),
       isFeatured: p.isFeatured, isFlashSale: p.isFlashSale,
@@ -144,7 +147,9 @@ export default function AdminProducts() {
                   </td>
                   <td className="p-4 text-right">
                     <button onClick={() => openEdit(p)} aria-label="Edit" className="p-1.5 text-[#65716A] hover:text-[#087F65] hover:bg-[#EAF4EF] rounded-lg transition-colors inline-block mr-1"><IconEdit size={16} /></button>
-                    <button onClick={() => remove(p)} aria-label="Delete" className="p-1.5 text-[#65716A] hover:text-[#B42318] hover:bg-[#EAF4EF] rounded-lg transition-colors inline-block"><IconTrash2 size={16} /></button>
+                    {canDelete && (
+                      <button onClick={() => remove(p)} aria-label="Delete" className="p-1.5 text-[#65716A] hover:text-[#B42318] hover:bg-[#EAF4EF] rounded-lg transition-colors inline-block"><IconTrash2 size={16} /></button>
+                    )}
                   </td>
                 </tr>
               ))}

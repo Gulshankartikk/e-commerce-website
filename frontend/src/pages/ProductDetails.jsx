@@ -13,6 +13,9 @@ import {
   IconSparkles,
   IconPlus,
   IconMinus,
+  IconBarChart,
+  IconThumbsUp,
+  IconThumbsDown,
 } from '../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import useFetch from '../hooks/useFetch.js';
@@ -24,7 +27,7 @@ import ProductRow from '../components/product/ProductRow.jsx';
 import { DetailSkeleton } from '../components/ui/Skeletons.jsx';
 import { addToCart } from '../features/cartSlice.js';
 import { toggleWishlist, selectWishlistIds } from '../features/wishlistSlice.js';
-import { setAiDrawer } from '../features/uiSlice.js';
+import { setAiDrawer, toggleCompare } from '../features/uiSlice.js';
 import { formatPrice, formatDate, imgUrl } from '../utils/format.js';
 
 /** Product detail page: gallery + zoom, variants, reviews, related products. */
@@ -34,6 +37,7 @@ export default function ProductDetails() {
   const navigate = useNavigate();
   const user = useSelector((s) => s.auth.user);
   const wishlistIds = useSelector(selectWishlistIds);
+  const compareItems = useSelector((s) => s.ui.compareItems);
 
   const { data, loading, refetch } = useFetch(`/products/${slug}`, [slug]);
   const product = data?.product;
@@ -63,7 +67,7 @@ export default function ProductDetails() {
       setAiSummary(resData.summary);
       toast.success('AI review synthesis updated');
     } catch (err) {
-      toast.error('Could not load AI summary');
+      toast.error(err.message || 'Could not load AI summary');
     } finally {
       setAiSummaryLoading(false);
     }
@@ -193,6 +197,16 @@ export default function ProductDetails() {
     } catch (err) { toast.error(err.message); }
   };
 
+  const voteOnReview = async (reviewId, vote) => {
+    if (!requireAuth()) return;
+    try {
+      await api.post(`/reviews/${reviewId}/vote`, { vote });
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <Breadcrumbs items={[
@@ -300,7 +314,7 @@ export default function ProductDetails() {
                 <IconMinus size={15} />
               </button>
               <span className="w-8 text-center text-sm font-semibold text-[#202923]">{qty}</span>
-              <button onClick={() => setQty(Math.min(10, variantStock, qty + 1))} className="px-3 py-2 text-[#202923] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF]" aria-label="Increase quantity">
+              <button onClick={() => setQty(Math.max(1, Math.min(10, variantStock, qty + 1)))} className="px-3 py-2 text-[#202923] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF]" aria-label="Increase quantity">
                 <IconPlus size={15} />
               </button>
             </div>
@@ -314,6 +328,22 @@ export default function ProductDetails() {
               className="btn-outline !px-3.5 !py-3 hover:bg-[#EAF4EF]"
             >
               <IconHeart size={18} className={inWishlist ? 'fill-[#168764] text-[#168764]' : 'text-[#65716A]'} />
+            </button>
+            <button
+              onClick={() => {
+                const inCompare = compareItems.includes(product.slug);
+                if (!inCompare && compareItems.length >= 4) {
+                  toast.error('You can compare up to 4 products at once');
+                  return;
+                }
+                dispatch(toggleCompare(product.slug));
+                toast.success(inCompare ? 'Removed from compare' : 'Added to compare');
+              }}
+              aria-label="Toggle compare"
+              title={compareItems.includes(product.slug) ? 'Remove from compare' : 'Add to compare'}
+              className={`btn-outline !px-3.5 !py-3 hover:bg-[#EAF4EF] ${compareItems.includes(product.slug) ? '!border-[#087F65] !bg-[#EAF4EF] text-[#087F65]' : ''}`}
+            >
+              <IconBarChart size={18} />
             </button>
             <button onClick={handleShare} aria-label="Share product" className="btn-outline !px-3.5 !py-3 hover:bg-[#EAF4EF]"><IconShare2 size={18} /></button>
             <button
@@ -330,7 +360,7 @@ export default function ProductDetails() {
           {/* Trust badges */}
           <div className="mt-7 grid grid-cols-3 gap-3 border-t border-[#E4EAE6] pt-5 text-center text-xs text-[#65716A]">
             <div className="flex flex-col items-center gap-1.5"><IconTruck size={20} className="text-[#087F65]" /> Free delivery over ₹999</div>
-            <div className="flex flex-col items-center gap-1.5"><IconRefreshCw size={20} className="text-[#087F65]" /> 7-day easy returns</div>
+            <div className="flex flex-col items-center gap-1.5"><IconRefreshCw size={20} className="text-[#087F65]" /> 15-day easy returns</div>
             <div className="flex flex-col items-center gap-1.5"><IconShieldCheck size={20} className="text-[#087F65]" /> 100% Genuine product</div>
           </div>
         </div>
@@ -395,6 +425,28 @@ export default function ProductDetails() {
 
           {/* Review list */}
           <div className="space-y-4 lg:col-span-2">
+            {/* Rating Distribution Breakdown */}
+            {data?.ratingDistribution && product.ratingsCount > 0 && (
+              <div className="rounded-xl border border-[#E4EAE6] bg-white p-5 shadow-sm">
+                <h4 className="mb-3 text-sm font-bold text-[#202923]">Rating Breakdown</h4>
+                <div className="space-y-1.5">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = data.ratingDistribution[star] || 0;
+                    const pct = product.ratingsCount ? Math.round((count / product.ratingsCount) * 100) : 0;
+                    return (
+                      <div key={star} className="flex items-center gap-3 text-xs">
+                        <span className="w-8 font-semibold text-[#202923]">{star}★</span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F1F7F4]">
+                          <div className="h-full rounded-full bg-[#087F65]" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="w-12 text-right text-[#65716A]">{count} ({pct}%)</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* AI Review Summary Box */}
             {data?.reviews?.length > 0 && (
               <div className="rounded-xl border border-[#DDEBE3] bg-[#EAF4EF] p-5 shadow-sm">
@@ -486,7 +538,14 @@ export default function ProductDetails() {
                         {r.user?.name?.[0]?.toUpperCase() || '?'}
                       </span>
                       <div>
-                        <p className="text-sm font-semibold text-[#202923]">{r.user?.name || 'Anonymous'}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[#202923]">{r.user?.name || 'Anonymous'}</p>
+                          {r.isVerifiedPurchase && (
+                            <span className="chip bg-[#EAF4EF] text-[10px] text-[#075E4B] border border-[#DDEBE3] !py-0.5 !px-2">
+                              ✓ Verified Purchase
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-[#65716A]">{formatDate(r.createdAt)}</p>
                       </div>
                     </div>
@@ -501,6 +560,21 @@ export default function ProductDetails() {
                       ))}
                     </div>
                   )}
+                  <div className="mt-3 flex items-center gap-3 border-t border-[#E4EAE6]/60 pt-2.5 text-xs text-[#65716A]">
+                    <span>Helpful?</span>
+                    <button
+                      onClick={() => voteOnReview(r._id, 'helpful')}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#E4EAE6] px-2 py-1 hover:border-[#087F65] hover:text-[#087F65]"
+                    >
+                      <IconThumbsUp size={13} /> {r.helpfulVotes?.length || 0}
+                    </button>
+                    <button
+                      onClick={() => voteOnReview(r._id, 'unhelpful')}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#E4EAE6] px-2 py-1 hover:border-[#B42318] hover:text-[#B42318]"
+                    >
+                      <IconThumbsDown size={13} /> {r.unhelpfulVotes?.length || 0}
+                    </button>
+                  </div>
                 </article>
               ))
             ) : (
@@ -509,6 +583,11 @@ export default function ProductDetails() {
           </div>
         </div>
       </section>
+
+      {/* ---------- Frequently Bought Together ---------- */}
+      {data?.frequentlyBoughtTogether?.length > 0 && (
+        <ProductRow title="Frequently bought together" subtitle="Popular combinations ordered by shoppers" products={data.frequentlyBoughtTogether} loading={false} />
+      )}
 
       {/* ---------- Related ---------- */}
       {data?.related?.length > 0 && (

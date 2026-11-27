@@ -39,7 +39,7 @@ async function getRelevantCatalog(userMessage = '') {
  * Natural-language shopping concierge grounded in real catalog data.
  */
 export const chatWithAssistant = catchAsync(async (req, res, next) => {
-  const { message, sessionId: providedSessionId, history = [] } = req.body;
+  const { message, sessionId: providedSessionId, history = [] } = req.body || {};
   if (!message || typeof message !== 'string' || !message.trim()) {
     return next(new AppError('A user message is required', 400));
   }

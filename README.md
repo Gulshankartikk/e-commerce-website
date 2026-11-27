@@ -1,6 +1,6 @@
-# FLASHSHOP — AI-Powered E-Commerce Platform
+# FLASHSHOP — AI-Powered E-Commerce & Live Delivery Platform
 
-A production-grade, full-stack MERN e-commerce application powered by **Google Gemini AI**, featuring **Production-Grade RAG with Verified Citations**, an **Automated LLM Evaluation Framework**, a **Deep Emerald & Soft-Mint Design System**, multi-role authentication, and complete end-to-end checkout workflows.
+A production-grade, full-stack MERN e-commerce platform powered by **Google Gemini AI**, featuring **Order Dispatch & Socket.IO Live GPS Tracking**, **OTP-Verified Deliveries**, **Return & Refund Management**, **Smart Shopping & Personalization**, **Production RAG with Verified Citations**, and an **Automated LLM Evaluation Framework**.
 
 ---
 
@@ -17,122 +17,98 @@ A production-grade, full-stack MERN e-commerce application powered by **Google G
 
 ## 👥 Demo Accounts (1-Click Login Ready)
 
-The application includes pre-seeded credentials for all user tiers. You can use the **1-Click Multi-User Quick Login** on the `/login` page or log in with these credentials:
+Pre-seeded credentials are available via `npm run seed`. Use the **1-Click Multi-User Quick Login** on `/login` (or `/delivery/login` for couriers):
 
-| Role | Email | Password | Access Level & Key Features |
+| Role | Email | Password | Portal & Capabilities |
 |---|---|---|---|
-| **🛍️ Customer** | `demo@flashshop.com` | `Demo@12345` | Storefront browsing, persistent cart, wishlist, address book, checkout, **Grounded AI Copilot with Verified Citations** |
-| **👑 Admin** | `admin@flashshop.com` | `Admin@12345` | Full administrative control, **AI RAG & Evals Dashboard**, sales analytics, inventory CRUD, coupon codes, user role assignment |
-| **👔 Manager** | `manager@flashshop.com` | `Manager@12345` | Real-time analytics, catalog updates, order status fulfillment, customer review moderation, AI evals monitoring |
-| **🏪 Seller** | `seller@flashshop.com` | `Seller@12345` | Vendor inventory management, stock updates, catalog oversight |
+| **🛍️ Customer** | `demo@flashshop.com` | `Demo@12345` | Storefront, Smart Wishlist, 4-Product Compare, Checkout, Live Order Tracking (`/track-order/:id`), Returns & Refunds (`/dashboard/returns`), Grounded AI Copilot |
+| **👑 Admin** | `admin@flashshop.com` | `Admin@12345` | Full admin panel (`/admin`), Order Dispatch & Agent Assignment, Return/Refund Ledger, Advanced Coupons, AI RAG & Evals (`/admin/evals`) |
+| **👔 Manager** | `manager@flashshop.com` | `Manager@12345` | Analytics, catalog CRUD, order status & delivery dispatch, return review & refunds, review moderation, AI evals |
+| **🏪 Seller** | `seller@flashshop.com` | `Seller@12345` | Dedicated Seller product & stock management inside `/admin/products` |
+| **🚚 Delivery Agent** | `agent@flashshop.com` | `Agent@12345` | Dedicated Courier Portal (`/delivery/login` → `/delivery`), accept/reject dispatches, live Browser GPS streaming, OTP delivery verification |
 
-> 🏷️ **Demo Coupon:** `WELCOME10` (10% off on orders above ₹999, maximum discount ₹500).
-
----
-
-## 🎨 Deep Emerald & Soft-Mint Design System
-
-FLASHSHOP features a custom, high-conversion UI design system inspired by premium modern electronics storefronts:
-
-### 1. Brand Color Palette
-- **Primary Brand Green:** `#087F65` — Primary interactive buttons, navigation indicators, branding
-- **Deep Emerald:** `#075E4B` — Logo accent, active navigation states, primary headings
-- **Button Hover:** `#066B55` — Rich dark emerald hover states
-- **Light Mint Background:** `#EAF4EF` — Section backgrounds, notification chips, badge pills
-- **Soft Mint Surface:** `#F1F7F4` — Card surfaces, alternating rows, interactive tile backgrounds
-- **Pale Green Accent:** `#DDEBE3` — Subtle container borders and highlight surfaces
-- **Primary Dark Text:** `#202923` — High-contrast typography for readability
-- **Secondary Text:** `#65716A` — Subtitles, metadata, and timestamps
-- **Muted Text:** `#89938D` — Placeholders, breadcrumbs, and disabled states
-- **Border Color:** `#E4EAE6` — Thin, clean card and table separators
-- **Discount & Rating:** `#168764` — Deal badges, filled star ratings, success states
-- **Error Status:** `#B42318` — Form validation, low stock warnings, cancellation alerts
-- **Subtle Shadow:** `rgba(21, 61, 43, 0.08)` — Clean, non-distracting elevation
-
-### 2. Standardized Outline Icon System
-- Central icon registry implemented in `frontend/src/components/ui/icons.jsx` using **Lucide outline icons** (`react-icons/lu`).
-- **Consistent Stroke Width:** Strictly set to `1.75` for visual balance.
-- **Strict Sizing Hierarchy:**
-  - Header & Navigation: 18–22px
-  - Product Actions & Controls: 16–20px
-  - Section & Showcase Glyphs: 22–26px
-- Clean interactive hover states with `#EAF4EF` rounded hit areas and accessible `aria-hidden="true"` attributes.
+> 🏷️ **Demo Coupons:** `WELCOME10` (10% off on ₹999+, max ₹500) · `FREESHIP` (Free standard shipping on ₹499+)
 
 ---
 
-## 🧠 Production RAG & Verified Citations
+## ✨ Core Features
 
-FLASHSHOP implements enterprise-grade Retrieval-Augmented Generation directly into the shopping experience:
+### 🚚 Order Dispatch, Delivery Partner Portal & Live Tracking
+- **Dedicated Delivery Agent Portal (`/delivery/login` & `/delivery`):** Role-guarded dashboard for `delivery_agent` users with daily & lifetime KPIs, vehicle/pincode profile management, online availability toggle, and assignment queues (`Pending`, `Active`, `History`).
+- **Assignment Workflow & Privacy Guard:** Couriers can accept or reject assignments (rejection requires a reason). Customer phone numbers are masked while `assignment-pending` or post-delivery and revealed only during active delivery windows (`assignment-accepted`, `out-for-delivery`, `delivery-rescheduled`).
+- **Validated Order Lifecycle State Machine:** Enforces valid transitions across `pending → confirmed → processing → packed → dispatched → out-for-delivery → delivered` plus `delivery-failed`, `delivery-rescheduled`, `cancelled`, `return-requested`, `returned`, and `refunded`.
+- **OTP-Based Delivery Verification:** Generates a cryptographically random 6-digit OTP when an order moves to `out-for-delivery`, stores it as an HMAC-SHA256 hash with a 15-minute expiry, 5-attempt limit, and 60-second resend cooldown, and delivers it via email + in-app notification. Orders cannot be marked `delivered` without verified OTP confirmation.
+- **Authenticated Socket.IO Live Tracking (`/track-order/:id`):**
+  - JWT handshake authentication and strict room authorization (`order:<orderId>` restricted to order owner, assigned agent, admin, and manager).
+  - Delivery agents stream live browser Geolocation coordinates (`delivery:location`), persisted in `DeliveryLocation`, updating customer route maps, Haversine ETA, and status timelines in real time.
+  - Tracking automatically closes and emits `tracking:stopped` upon OTP-verified delivery.
+
+### ↩️ Return & Refund Management
+- **Customer Workflow (`/dashboard/orders/:id` & `/dashboard/returns`):** Submit return requests for `delivered` orders within the 15-day return window with reason selection, description, and up to 4 image uploads; cancel eligible pending requests; track pickup & refund progress.
+- **Refund Policy Enforcement:** ₹0 fee for defective, damaged, or wrong items; ₹100 reverse-shipping deduction for voluntary buyer-remorse returns.
+- **Admin Workflow (`/admin/returns`):** Review requests (approve/reject with reason), assign delivery agents for return pickup, mark items received & restock inventory, and execute refunds via Stripe, Razorpay, or COD transfer with duplicate-refund prevention (`Refund` ledger).
+
+### 🛍️ Advanced Shopping & Personalization
+- **Smart Wishlist (`/wishlist`):** Captures baseline price and stock on add to surface **Price Drop Alerts** and **Back-in-Stock Alerts**, with one-click **Move to Cart**.
+- **2–4 Product Comparison (`/compare`):** Responsive comparison matrix supporting up to 4 products, **"Highlight differences only"** toggle, **Best Price** / **Top Rating** badges, and AI Executive Comparison Verdict.
+- **Verified Purchase Reviews (`/product/:slug`):** Enforces a `delivered` order before posting a review, displays **✓ Verified Purchase** badges, 5★-to-1★ rating distribution bars, image uploads, and Helpful/Unhelpful votes.
+- **Recently Viewed & Privacy Controls (`/dashboard/recently-viewed`):** Tracks authenticated browsing history with individual entry removal and full history clear controls.
+- **Personalized Recommendations:** Homepage **Recommended for you** carousel (scored from browsing history, past orders, and popularity) and product-page **Frequently bought together** co-occurrence recommendations.
+- **Advanced Coupon Engine (`/admin/coupons` & `/cart`):** Supports `percent`, `flat`, and `free_shipping` coupons; `all`, `category`, and `product` scopes; start/expiry dates; minimum eligible subtotal; max discount cap; global usage limits; and per-user redemption limits.
+
+### 🧠 Production RAG, Verified Citations & Automated Evals
+- **Dual-Mode Semantic Vector Search:** Embeds canonical store policies, FAQs, warranty terms, and product technical manuals with Google's `gemini-embedding-001` (768-d), querying MongoDB Atlas `$vectorSearch` with hybrid cosine + lexical fallback.
+- **Server-Side Citation Validation & Policy Links:** Verifies chunk IDs and verbatim snippets server-side, stripping fabricated citations. Interactive citation cards link directly to `/policies/returns`, `/policies/shipping`, `/policies/warranty`, `/policies/payments`, and product pages.
+- **Automated Evaluation Suite (`/admin/evals`):** Evaluates a 17-case benchmark (`v1.2.0`) across Recall@k, MRR, Citation Precision/Coverage, Faithfulness, Answer Correctness, Abstention Accuracy, Latency, and USD Cost with CI Quality Gate assertions.
+
+---
+
+## 🏗️ System Architecture & Database Models
 
 ```mermaid
 flowchart TD
-    User["Customer / Admin Browser"] -->|"React 18 + Redux SPA"| Frontend["FlashShop Web App\n(Vite + Tailwind CSS + Framer Motion)"]
-    Frontend -->|"REST API + JWT"| Backend["Node.js + Express API\n(RBAC + Security Middleware)"]
+    Client["Customer / Admin / Courier Browser\n(React 18 + Redux Toolkit + Socket.IO Client)"] -->|"REST API + JWT"| API["Express.js REST API\n(/api/v1/* + Rate Limiting + RBAC)"]
+    Client <-->|"Authenticated WebSocket\n(order:join, delivery:location)"| IO["Socket.IO Server\n(JWT Handshake + Room Auth)"]
 
-    subgraph RAG_Engine ["Production RAG & Citation Engine"]
-        Backend -->|"1. User Query"| Sanitizer["Prompt Injection Guard & XML Delimiter Sanitizer"]
-        Sanitizer -->|"2. 768-d Vector"| Embedder["Google Gemini Embedding\n(gemini-embedding-001)"]
-        Embedder -->|"3. Hybrid Retrieval"| VectorDB[("MongoDB Atlas Vector Search\n($vectorSearch + Cosine Fallback)")]
-        VectorDB -->|"4. Top-k Chunks"| ContextBuilder["Context & Grounding Assembly\n(KnowledgeDocs + Live Product Data)"]
-        ContextBuilder -->|"5. Grounded Prompt"| LLM["Google Gemini Generation\n(gemini-3.5-flash-lite)"]
-        LLM -->|"6. Structured Output"| CitationValidator["Server-Side Citation Validator\n(Verifies chunk IDs & verbatim quotes)"]
-    end
+    API --> Services["Services Layer\n(deliveryService, otpService, recommendationService,\ngeminiService, retrievalService, citationValidator)"]
+    IO --> Services
 
-    CitationValidator -->|"7. Verified Answer + Citations"| Frontend
-    Backend -->|"Live Catalog, Carts & Orders"| MongoCatalog[("MongoDB Database\n(Products, Orders, Users, AI Chats)")]
-    Backend -->|"Automated Evals & Metrics"| EvalDB[("AIEvalRun Collection\n(Pass Rate, Recall@k, Faithfulness)")]
+    Services --> DB[("MongoDB Atlas\nUser, Product, Category, Brand, Cart, Wishlist,\nOrder, DeliveryAgent, DeliveryAssignment, DeliveryLocation,\nReturnRequest, Refund, Coupon, Review, Notification,\nKnowledgeDocument, KnowledgeChunk, AIEvalRun")]
+    Services --> Gemini["Google Gemini API\n(gemini-3.5-flash-lite & gemini-embedding-001)"]
+    Services --> Gateways["Payment & Media Gateways\n(Stripe, Razorpay, Cloudinary, Nodemailer)"]
 ```
-
-1. **Dual-Mode Semantic Vector Search:**
-   - Embeds store policies, return guidelines, FAQs, and technical product documentation using **Google's `gemini-embedding-001` (768 dimensions)**.
-   - Leverages **MongoDB Atlas Vector Search (`$vectorSearch`)** when index is detected, with a mathematical in-database/in-memory cosine similarity fallback.
-2. **Server-Side Citation Validation:**
-   - The server verifies that every citation marker `[1]`, `[2]` and referenced chunk ID corresponds to an authentic, retrieved knowledge passage.
-   - Hallucinated or fabricated citation IDs are stripped before returning the response.
-3. **Interactive Citation Cards in UI:**
-   - `AIChatDrawer` renders clickable source pills, verbatim quotes, and navigation links (`/policies/returns`, `/product/nova-airbeat-pro-wireless-earbuds`) alongside verified citation badges.
-4. **Strict Grounding & Abstention Discipline:**
-   - The model politely and honestly abstains from answering out-of-scope requests (e.g. airline tickets, groceries, medical advice) without hallucinating catalog items.
-5. **Prompt Injection Defense:**
-   - Retrieved chunks and user inputs are sanitized and isolated within XML boundaries (`<knowledge_context>`), preventing prompt jailbreaks or instruction overrides.
-6. **Authoritative Live Data Separation:**
-   - Live product prices, real-time inventory counts, and cart totals are strictly fetched from authoritative MongoDB collections (`Product`, `Cart`), never fabricated by the LLM.
 
 ---
 
-## 📊 Automated LLM Evaluation Framework
+## 🔌 REST API & Socket.IO Reference
 
-To ensure consistent quality, precision, and zero hallucinations, an automated evaluation suite is built directly into the codebase:
+### Key REST Endpoints (`/api/v1`)
 
-- **Versioned Benchmark Dataset (`v1.2.0`):** 17 comprehensive test cases spanning:
-  - Factual store policies and return rules
-  - Technical product specifications and comparisons
-  - Ambiguous queries and multi-hop questions
-  - Stale document resolution
-  - Adversarial prompt injection attacks
-  - Out-of-scope abstention validation
-- **Measured Metrics:**
-  - **Recall@k:** Retrieval coverage of ground-truth source documents
-  - **Mean Reciprocal Rank (MRR):** Ranking accuracy of the top-retrieved document
-  - **Citation Precision & Coverage:** Verification rate of attached citations
-  - **Faithfulness (Groundedness):** Measure of factual consistency with context
-  - **Answer Correctness:** Factual overlap with expected ground-truth answers
-  - **Abstention Accuracy:** Binary accuracy on out-of-scope queries
-  - **Latency & Cost Tracking:** End-to-end response time and exact token cost in USD
-- **CI/CD Quality Gate:** Programmatic assertion enforcing minimum quality thresholds (exits with code `0` on pass, `1` on threshold failure).
-- **Admin AI Evaluation Dashboard (`/admin/evals`):**
-  - Live KPI cards: Pass Rate, Quality Gate, Recall@k, Citation Precision, Faithfulness, Latency, Cost
-  - Granular Case Inspector with filters for Passed, Failed, Policy, Specs, Adversarial, and Unsupported
-  - One-click triggers for **Re-indexing Knowledge** and **Running Evaluation Suite**
+| Domain | Endpoints |
+|---|---|
+| **Auth & History** | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/change-password`, `POST /auth/forgot-password`, `POST /auth/reset-password/:token`, `DELETE /auth/recently-viewed/:productId`, `DELETE /auth/recently-viewed` |
+| **Catalog & AI Recs** | `GET /products`, `GET /products/home`, `GET /products/suggestions`, `GET /products/recommendations`, `GET /products/:slug`, `POST/PUT/DELETE /products` |
+| **Cart & Coupons** | `GET/POST/DELETE /cart`, `PUT /cart/:itemId`, `PUT /cart/:itemId/save-for-later`, `POST/DELETE /cart/coupon`, `GET/POST/PUT/DELETE /coupons` |
+| **Wishlist** | `GET /wishlist`, `POST /wishlist/:productId`, `POST /wishlist/:productId/move-to-cart` |
+| **Orders & Tracking** | `POST /orders`, `GET /orders/my`, `GET /orders`, `GET /orders/:id`, `GET /orders/:id/tracking`, `GET /orders/:id/invoice`, `PUT /orders/:id/cancel`, `PUT /orders/:id/status` |
+| **Delivery & OTP** | `POST /delivery/auth/login`, `POST /delivery/auth/register`, `GET/PUT /delivery/profile`, `GET /delivery/stats`, `GET /delivery/assignments`, `PUT /delivery/assignments/:id/respond`, `PUT /delivery/orders/:orderId/status`, `POST /delivery/orders/:orderId/location`, `POST /delivery/orders/:orderId/otp/send`, `POST /delivery/orders/:orderId/otp/verify`, `GET/POST /delivery/admin/agents`, `POST /delivery/admin/assign`, `GET /delivery/admin/assignments` |
+| **Returns & Refunds** | `POST /returns`, `GET /returns/my`, `PUT /returns/:id/cancel`, `GET /returns/refunds/my`, `GET /returns`, `GET /returns/refunds/all`, `PUT /returns/:id/review`, `PUT /returns/:id/assign-pickup`, `PUT /returns/:id/received`, `POST /returns/:id/refund` |
+| **Reviews** | `GET /reviews/product/:productId`, `POST /reviews`, `POST /reviews/:id/vote`, `PUT/DELETE /reviews/:id`, `GET /reviews/admin`, `PUT /reviews/:id/approve` |
+| **AI & Evals** | `POST /ai/chat`, `POST /ai/compare`, `GET/POST /ai/review-summary/:productId`, `GET/DELETE /ai/history`, `GET /admin/rag/documents`, `POST /admin/rag/reindex`, `GET /admin/rag/evals`, `POST /admin/rag/evals/trigger` |
+
+### Socket.IO Events (`/socket.io`)
+- **Handshake Auth:** Requires JWT via `socket.handshake.auth.token`, `Authorization: Bearer ...`, or `token` cookie.
+- **Client → Server:** `order:join` (verified against order owner, assigned agent, or admin/manager), `order:leave`, `delivery:location` (verified assigned agent during `dispatched` / `out-for-delivery`).
+- **Server → Client:** `order:status`, `delivery:location-update`, `tracking:stopped`, `assignment:new`, `delivery:assignment-response`.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Frontend:** React 18, Vite, Tailwind CSS, Redux Toolkit, Framer Motion, Lucide Icons (`react-icons/lu`), Recharts, Swiper
-- **Backend:** Node.js, Express.js, MongoDB Atlas (Mongoose + Vector Search), JSON Web Tokens (JWT), bcryptjs, PDFKit
-- **AI & RAG:** Google Gemini API (`gemini-3.5-flash-lite`, `gemini-embedding-001`), MongoDB Vector Search, Custom Chunking Engine
-- **Deployment:** Vercel (Frontend SPA + API Rewrite Proxy), Render (Backend Node API Server)
+- **Frontend:** React 18, Vite 6, Tailwind CSS, Redux Toolkit, React Router v7, Socket.IO Client, Framer Motion, Lucide Icons (`react-icons/lu`), Recharts, Swiper
+- **Backend:** Node.js, Express.js, MongoDB (Mongoose), Socket.IO, JSON Web Tokens (JWT), bcryptjs, Multer, PDFKit, Nodemailer
+- **Payments & Storage:** Stripe, Razorpay, Cloudinary (with local `/uploads` fallback)
+- **AI & RAG:** Google Gemini API (`gemini-3.5-flash-lite`, `gemini-embedding-001`), MongoDB Atlas Vector Search
 
 ---
 
@@ -140,74 +116,54 @@ To ensure consistent quality, precision, and zero hallucinations, an automated e
 
 ### 1. Prerequisites
 - **Node.js 18+** and **npm**
-- **MongoDB** running locally or a MongoDB Atlas URI
+- **MongoDB** (Atlas URI or local `mongodb://127.0.0.1:27017/flashshop`)
 
-### 2. Environment Configuration
-Create `backend/.env`:
-```env
-PORT=5000
-NODE_ENV=development
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret_key_minimum_32_characters
-GEMINI_API_KEY=your_google_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_EMBEDDING_MODEL=gemini-embedding-001
-ATLAS_VECTOR_INDEX_NAME=vector_index
-CLIENT_URL=http://localhost:5173
-```
+### 2. Environment Variables
+Copy the example templates without committing real credentials:
+- Backend template: [`backend/.env.example`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/backend/.env.example) → `backend/.env`
+  - Key variables: `PORT`, `NODE_ENV`, `CLIENT_URL`, `MONGODB_URI` (or `MONGO_URI`), `JWT_SECRET`, `OTP_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL`, `ATLAS_VECTOR_INDEX_NAME`, optional `CLOUDINARY_*`, `SMTP_*`, `STRIPE_*`, `RAZORPAY_*`.
+- Frontend template: [`frontend/.env.example`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/frontend/.env.example) → `frontend/.env`
+  - Key variables: `VITE_API_URL` (`/api/v1` in dev), `VITE_SOCKET_URL` (optional override), `VITE_GOOGLE_MAPS_API_KEY` (optional; falls back to OpenStreetMap embed when unset), `VITE_STRIPE_PUBLISHABLE_KEY`, `VITE_RAZORPAY_KEY_ID`.
 
-Create `frontend/.env` (optional, falls back to relative `/api/v1` and Render in production):
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-```
-
-### 3. Installation & Database Seeding
-From the project root:
+### 3. Install, Seed & Start
 ```bash
 # Install root, backend, and frontend dependencies
 npm run install:all
 
-# Seed products, users, reviews, and coupons into MongoDB
+# Seed products, multi-role demo accounts (including delivery agent), reviews, and coupons
 npm run seed
 
-# Chunk, embed (768-d), and ingest knowledge base documents
+# Chunk, embed (768-d), and ingest RAG knowledge documents
 npm run rag:ingest
-```
 
-### 4. Start Development Servers
-```bash
+# Run backend (port 5000) and frontend (port 5173) concurrently
 npm run dev
 ```
+
 - **Storefront:** [http://localhost:5173](http://localhost:5173)
-- **Admin Panel:** [http://localhost:5173/admin](http://localhost:5173/admin)
-- **AI Evals Dashboard:** [http://localhost:5173/admin/evals](http://localhost:5173/admin/evals)
+- **Admin / Seller Panel:** [http://localhost:5173/admin](http://localhost:5173/admin)
+- **Delivery Partner Portal:** [http://localhost:5173/delivery/login](http://localhost:5173/delivery/login)
 - **Backend Health Check:** [http://localhost:5000/api/health](http://localhost:5000/api/health)
 
 ---
 
-## 🧪 Testing & Verification Commands
+## 🧪 Testing & Build Verification
 
-| Command | Description | Status |
-|---|---|---|
-| `npm run test:api` | Comprehensive 34-assertion integration test suite (Auth, RBAC, Storefront, Cart, Checkout, AI Chat, Citations, Evals endpoints) | ✅ **34/34 Passed** |
-| `npm run test --prefix backend` | Unit tests for text chunking, 768-d embeddings, cosine similarity, prompt injection sanitization, citation verification | ✅ **8/8 Passed** |
-| `npm run test:evals` | Automated LLM evaluation framework against versioned benchmark dataset with Quality Gate assertion | ✅ **Quality Gate Passed** |
-| `npm run build --prefix frontend` | Production Vite build compilation with tree-shaking and gzip optimization | ✅ **Built cleanly in ~7s** |
+| Command | Scope |
+|---|---|
+| `npm run test:delivery` | Priority 1 unit tests: order workflow state machine, customer contact privacy masking, 6-digit OTP HMAC verification/expiry/attempts, Socket.IO room authorization, GPS ETA math (**7/7 passed**) |
+| `npm run test:p2` | Priority 2 unit tests: 15-day return eligibility, voluntary vs. defective return deductions, category/product/free-shipping coupons, start-date & per-user limits (**4/4 passed**) |
+| `npm run test:unit` | RAG chunking, 768-d embeddings, cosine similarity, prompt-injection sanitization, citation integrity, and MongoDB RAG retrieval |
+| `npm run test:api` | End-to-end REST API & multi-user integration tests against running backend (`http://127.0.0.1:5000`) |
+| `npm run test:evals` | Automated LLM RAG benchmark & Quality Gate evaluation |
+| `npm run build` | Production Vite SPA build (`frontend/dist`) |
 
 ---
 
-## 🌐 Production Deployment Architecture
+## 🌐 Deployment Architecture
 
-### Frontend (Vercel)
-- Configured via [`vercel.json`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/vercel.json).
-- Implements SPA client routing and rewrites `/api/*` requests directly to the Render backend to eliminate CORS overhead.
-- Live URL: [https://e-commerce-website-seven-steel.vercel.app](https://e-commerce-website-seven-steel.vercel.app)
-
-### Backend (Render)
-- Configured via [`render.yaml`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/render.yaml).
-- Production Node.js web service running on native port binding, connected securely to MongoDB Atlas.
-- Live URL: [https://e-commerce-website-4-zrlh.onrender.com](https://e-commerce-website-4-zrlh.onrender.com)
-- Health Endpoint: [https://e-commerce-website-4-zrlh.onrender.com/api/health](https://e-commerce-website-4-zrlh.onrender.com/api/health)
+- **Frontend (Vercel):** Configured via [`vercel.json`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/vercel.json) and [`frontend/vercel.json`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/frontend/vercel.json) with SPA rewrites and `/api/*` + `/uploads/*` proxy rules to Render.
+- **Backend (Render):** Configured via [`render.yaml`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/render.yaml) running `node server.js` with health check `/api/health` and WebSocket support for Socket.IO.
 
 ---
 

@@ -1,10 +1,19 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../api/axios.js';
+import { disconnectSocket } from '../utils/socket.js';
 
 /* ---------- Thunks ---------- */
 export const loginUser = createAsyncThunk('auth/login', async (creds, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/login', creds);
+    localStorage.setItem('lx_token', data.token);
+    return data.user;
+  } catch (e) { return rejectWithValue(e.message); }
+});
+
+export const loginDeliveryAgent = createAsyncThunk('auth/deliveryLogin', async (creds, { rejectWithValue }) => {
+  try {
+    const { data } = await api.post('/delivery/auth/login', creds);
     localStorage.setItem('lx_token', data.token);
     return data.user;
   } catch (e) { return rejectWithValue(e.message); }
@@ -28,6 +37,7 @@ export const fetchMe = createAsyncThunk('auth/me', async (_, { rejectWithValue }
 export const logoutUser = createAsyncThunk('auth/logout', async () => {
   await api.post('/auth/logout').catch(() => {});
   localStorage.removeItem('lx_token');
+  disconnectSocket();
 });
 
 const pendingReducer = (state) => { state.loading = true; state.error = null; };
@@ -43,6 +53,7 @@ const authSlice = createSlice({
   },
   extraReducers: (b) => {
     b.addCase(loginUser.pending, pendingReducer).addCase(loginUser.fulfilled, fulfilledUser).addCase(loginUser.rejected, rejectedReducer)
+      .addCase(loginDeliveryAgent.pending, pendingReducer).addCase(loginDeliveryAgent.fulfilled, fulfilledUser).addCase(loginDeliveryAgent.rejected, rejectedReducer)
       .addCase(registerUser.pending, pendingReducer).addCase(registerUser.fulfilled, fulfilledUser).addCase(registerUser.rejected, rejectedReducer)
       .addCase(fetchMe.pending, pendingReducer).addCase(fetchMe.fulfilled, fulfilledUser)
       .addCase(fetchMe.rejected, (state) => { state.loading = false; state.user = null; state.initialized = true; })

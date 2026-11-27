@@ -285,20 +285,21 @@ export async function runEvaluationSuite(options = {}) {
   }
 
   // Summary Metrics Computation
+  const totalCount = results.length || 1;
   const passedCases = results.filter((r) => r.passed).length;
   const failedCases = results.length - passedCases;
-  const passRate = Number(((passedCases / results.length) * 100).toFixed(1));
+  const passRate = results.length ? Number(((passedCases / results.length) * 100).toFixed(1)) : 0;
 
-  const mean = (arr, key) => Number((arr.reduce((acc, r) => acc + (r.metrics[key] || 0), 0) / arr.length).toFixed(3));
+  const mean = (arr, key) => (arr.length ? Number((arr.reduce((acc, r) => acc + (r.metrics[key] || 0), 0) / arr.length).toFixed(3)) : 0);
   const meanRecallAtK = mean(results, 'recallAtK');
   const meanMRR = mean(results, 'mrr');
   const meanCitationPrecision = mean(results, 'citationPrecision');
   const meanCitationCoverage = mean(results, 'citationCoverage');
   const meanFaithfulness = mean(results, 'faithfulness');
   const meanAnswerCorrectness = mean(results, 'answerCorrectness');
-  const abstentionAccuracy = Number(
-    (results.filter((r) => r.metrics.abstentionCorrect).length / results.length).toFixed(3)
-  );
+  const abstentionAccuracy = results.length
+    ? Number((results.filter((r) => r.metrics.abstentionCorrect).length / results.length).toFixed(3))
+    : 0;
 
   const thresholds = {
     minPassRate: customThresholds.minPassRate ?? 80,
@@ -327,7 +328,7 @@ export async function runEvaluationSuite(options = {}) {
     meanFaithfulness,
     meanAnswerCorrectness,
     abstentionAccuracy,
-    averageLatencyMs: Math.round(totalLatencyMs / results.length),
+    averageLatencyMs: Math.round(totalLatencyMs / totalCount),
     totalTokens: totalInputTokens + totalOutputTokens,
     totalCostUsd: Number(totalCostUsd.toFixed(6)),
   };

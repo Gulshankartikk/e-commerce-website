@@ -7,6 +7,7 @@ import { fetchWishlist } from './features/wishlistSlice.js';
 import Layout from './components/layout/Layout.jsx';
 import ProtectedRoute from './components/layout/ProtectedRoute.jsx';
 import AdminRoute from './components/layout/AdminRoute.jsx';
+import DeliveryRoute from './components/layout/DeliveryRoute.jsx';
 import PageLoader from './components/ui/PageLoader.jsx';
 import QuickViewModal from './components/product/QuickViewModal.jsx';
 
@@ -29,8 +30,11 @@ const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail.jsx'));
 
 const Dashboard = lazy(() => import('./pages/user/Dashboard.jsx'));
 const OrderDetails = lazy(() => import('./pages/user/OrderDetails.jsx'));
+const OrderTracking = lazy(() => import('./pages/user/OrderTracking.jsx'));
 
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout.jsx'));
+const DeliveryLogin = lazy(() => import('./pages/delivery/DeliveryLogin.jsx'));
+const DeliveryLayout = lazy(() => import('./pages/delivery/DeliveryLayout.jsx'));
 
 const StaticPage = lazy(() => import('./pages/static/StaticPage.jsx'));
 const Contact = lazy(() => import('./pages/static/Contact.jsx'));
@@ -83,12 +87,18 @@ export default function App() {
             <Route path="/privacy" element={<StaticPage page="privacy" />} />
             <Route path="/terms" element={<StaticPage page="terms" />} />
             <Route path="/returns" element={<StaticPage page="returns" />} />
+            <Route path="/policies/returns" element={<StaticPage page="returns" />} />
+            <Route path="/policies/shipping" element={<StaticPage page="shipping" />} />
+            <Route path="/policies/warranty" element={<StaticPage page="warranty" />} />
+            <Route path="/policies/payments" element={<StaticPage page="payments" />} />
 
             {/* Authenticated */}
             <Route element={<ProtectedRoute />}>
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/order-success/:id" element={<OrderSuccess />} />
+              <Route path="/track-order/:id" element={<OrderTracking />} />
+              <Route path="/dashboard/orders/:id/track" element={<OrderTracking />} />
               <Route path="/dashboard/orders/:id" element={<OrderDetails />} />
               <Route path="/dashboard/*" element={<Dashboard />} />
             </Route>
@@ -100,6 +110,12 @@ export default function App() {
           {/* Admin (own layout, no storefront chrome) */}
           <Route element={<AdminRoute />}>
             <Route path="/admin/*" element={<AdminLayout />} />
+          </Route>
+
+          {/* Delivery Partner Portal (own auth & layout) */}
+          <Route path="/delivery/login" element={<DeliveryLogin />} />
+          <Route element={<DeliveryRoute />}>
+            <Route path="/delivery/*" element={<DeliveryLayout />} />
           </Route>
         </Routes>
       </Suspense>

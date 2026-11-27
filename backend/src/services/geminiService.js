@@ -17,6 +17,16 @@ const getPrimaryModelName = () => {
 };
 const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
 
+/** Safely parse JSON from LLM output, stripping optional markdown code fences. */
+function parseJsonResponse(text) {
+  const cleaned = String(text || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
+
 let genAIClient = null;
 function getClient() {
   const key = getApiKey();
@@ -238,7 +248,7 @@ function generateFallbackShoppingReply(userMessage, catalogProducts, retrievedCh
   const listItems = topProducts
     .map(
       (p) =>
-        `* **[${p.name}](product://${p.slug})** — ₹${p.price.toLocaleString('en-IN')}${p.mrp ? ` ~~(₹${p.mrp.toLocaleString('en-IN')})~~` : ''} (${p.ratingsAverage || 5}★)  \n  ${p.highlights?.[0] || p.description.slice(0, 90) + '...'}`
+        `* **[${p.name}](product://${p.slug})** — ₹${p.price.toLocaleString('en-IN')}${p.mrp ? ` ~~(₹${p.mrp.toLocaleString('en-IN')})~~` : ''} (${p.ratingsAverage || 5}★)  \n  ${p.highlights?.[0] || (p.description ? `${p.description.slice(0, 90)}...` : 'Curated FlashShop pick')}`
     )
     .join('\n\n');
 
@@ -295,8 +305,8 @@ export async function generateShoppingReply({ userMessage, chatHistory = [], cat
     (budget ? `DETECTED BUDGET CONSTRAINT: Max ₹${budget}\n\n` : '') +
     `Return strictly valid JSON according to your system instruction. Include accurate citation indices and exact chunk IDs for all policy, warranty, and specification statements.`;
 
-  // Try primary model then fallback models
-  const modelsToTry = [getPrimaryModelName(), ...FALLBACK_MODELS];
+  // Try primary model then unique fallback models
+  const modelsToTry = [...new Set([getPrimaryModelName(), ...FALLBACK_MODELS])];
   let response = null;
   let activeModelUsed = getPrimaryModelName();
 
@@ -332,7 +342,7 @@ export async function generateShoppingReply({ userMessage, chatHistory = [], cat
   }
 
   try {
-    const parsed = JSON.parse(response.text);
+    const parsed = parseJsonResponse(response.text);
 
     // Validate that recommendedProductIds are genuinely in catalog
     const validIds = new Set(catalogProducts.map((p) => String(p._id)));
@@ -446,7 +456,7 @@ export async function generateProductComparison({ products }) {
       },
     });
 
-    return JSON.parse(response.text);
+    return parseJsonResponse(response.text);
   } catch (err) {
     console.warn('⚠️ Gemini comparison call failed, fallback used:', err.message);
     return {
@@ -527,7 +537,7 @@ export async function generateReviewSummary({ product, reviews }) {
       },
     });
 
-    return JSON.parse(response.text);
+    return parseJsonResponse(response.text);
   } catch (err) {
     console.warn('⚠️ Gemini review summary call failed, using fallback:', err.message);
     return {

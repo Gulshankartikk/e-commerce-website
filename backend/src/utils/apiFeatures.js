@@ -1,3 +1,5 @@
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
  * Chainable query builder for list endpoints.
  * Supports: keyword search, field filters (category/brand/color/size/rating/price/stock),
@@ -13,12 +15,14 @@ export default class ApiFeatures {
   /** Full-text keyword search on name/description/tags with regex fallback. */
   search() {
     if (this.queryString.keyword) {
-      const kw = String(this.queryString.keyword).trim();
-      this.filterConditions.$or = [
-        { name: { $regex: kw, $options: 'i' } },
-        { tags: { $regex: kw, $options: 'i' } },
-        { description: { $regex: kw, $options: 'i' } },
-      ];
+      const kw = escapeRegex(String(this.queryString.keyword).trim());
+      if (kw) {
+        this.filterConditions.$or = [
+          { name: { $regex: kw, $options: 'i' } },
+          { tags: { $regex: kw, $options: 'i' } },
+          { description: { $regex: kw, $options: 'i' } },
+        ];
+      }
     }
     return this;
   }
@@ -26,15 +30,32 @@ export default class ApiFeatures {
   /** Apply category/brand/color/size/rating/price/availability filters. */
   filter() {
     const q = this.queryString;
-    if (q.category) this.filterConditions.category = { $in: String(q.category).split(',') };
-    if (q.brand) this.filterConditions.brand = { $in: String(q.brand).split(',') };
-    if (q.color) this.filterConditions.colors = { $in: String(q.color).split(',').map((c) => new RegExp(`^${c}$`, 'i')) };
-    if (q.size) this.filterConditions.sizes = { $in: String(q.size).split(',') };
-    if (q.rating) this.filterConditions.ratingsAverage = { $gte: Number(q.rating) };
-    if (q.minPrice || q.maxPrice) {
+    const splitCsv = (val) => String(val).split(',').map((v) => v.trim()).filter(Boolean);
+    if (q.category) {
+      const cats = splitCsv(q.category);
+      if (cats.length) this.filterConditions.category = { $in: cats };
+    }
+    if (q.brand) {
+      const brands = splitCsv(q.brand);
+      if (brands.length) this.filterConditions.brand = { $in: brands };
+    }
+    if (q.color) {
+      const colors = splitCsv(q.color).map((c) => new RegExp(`^${escapeRegex(c)}$`, 'i'));
+      if (colors.length) this.filterConditions.colors = { $in: colors };
+    }
+    if (q.size) {
+      const sizes = splitCsv(q.size);
+      if (sizes.length) this.filterConditions.sizes = { $in: sizes };
+    }
+    if (q.rating && Number.isFinite(Number(q.rating))) {
+      this.filterConditions.ratingsAverage = { $gte: Number(q.rating) };
+    }
+    const minP = q.minPrice !== undefined && q.minPrice !== '' ? Number(q.minPrice) : NaN;
+    const maxP = q.maxPrice !== undefined && q.maxPrice !== '' ? Number(q.maxPrice) : NaN;
+    if (Number.isFinite(minP) || Number.isFinite(maxP)) {
       this.filterConditions.price = {};
-      if (q.minPrice) this.filterConditions.price.$gte = Number(q.minPrice);
-      if (q.maxPrice) this.filterConditions.price.$lte = Number(q.maxPrice);
+      if (Number.isFinite(minP)) this.filterConditions.price.$gte = minP;
+      if (Number.isFinite(maxP)) this.filterConditions.price.$lte = maxP;
     }
     if (q.inStock === 'true') this.filterConditions.stock = { $gt: 0 };
     if (q.flashSale === 'true') this.filterConditions.isFlashSale = true;

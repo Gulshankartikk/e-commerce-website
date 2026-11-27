@@ -70,7 +70,8 @@ export default function AdminEvals() {
       setTriggering(true);
       toast('Starting benchmark evaluation...', { icon: '🚀' });
       const { data } = await api.post('/admin/rag/evals/trigger');
-      toast.success(`Evaluation complete! Pass rate: ${data.run?.summaryMetrics?.passRate}%`);
+      const passRate = (data.evaluation || data.run)?.summaryMetrics?.passRate ?? 0;
+      toast.success(`Evaluation complete! Pass rate: ${passRate}%`);
       fetchEvals();
     } catch (err) {
       toast.error(err.message || 'Evaluation run failed');

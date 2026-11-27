@@ -13,7 +13,34 @@ const orderItemSchema = new mongoose.Schema(
   { _id: true }
 );
 
-const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'out-for-delivery', 'delivered', 'cancelled', 'refunded'];
+const ORDER_STATUSES = [
+  'pending',
+  'confirmed',
+  'processing',
+  'packed',
+  'dispatched',
+  'shipped',
+  'out-for-delivery',
+  'delivered',
+  'delivery-failed',
+  'delivery-rescheduled',
+  'cancelled',
+  'return-requested',
+  'returned',
+  'refunded',
+];
+
+const DELIVERY_ASSIGNMENT_STATUSES = [
+  'unassigned',
+  'assignment-pending',
+  'assignment-accepted',
+  'assignment-rejected',
+  'out-for-delivery',
+  'delivered',
+  'delivery-failed',
+  'delivery-rescheduled',
+  'cancelled',
+];
 
 const orderSchema = new mongoose.Schema(
   {
@@ -35,7 +62,37 @@ const orderSchema = new mongoose.Schema(
     couponCode: { type: String, default: null },
     totalPrice: { type: Number, required: true },
     status: { type: String, enum: ORDER_STATUSES, default: 'pending' },
-    statusHistory: [{ status: { type: String, enum: ORDER_STATUSES }, at: { type: Date, default: Date.now }, note: String }],
+    deliveryAssignmentStatus: { type: String, enum: DELIVERY_ASSIGNMENT_STATUSES, default: 'unassigned' },
+    assignedAgent: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    estimatedDeliveryAt: { type: Date, default: null },
+    dispatchedAt: { type: Date, default: null },
+    outForDeliveryAt: { type: Date, default: null },
+    trackingMeta: {
+      lastLat: { type: Number, default: null },
+      lastLng: { type: Number, default: null },
+      lastUpdatedAt: { type: Date, default: null },
+      destinationLat: { type: Number, default: null },
+      destinationLng: { type: Number, default: null },
+      etaMinutes: { type: Number, default: null },
+      trackingActive: { type: Boolean, default: false },
+    },
+    deliveryOtp: {
+      codeHash: { type: String, select: false },
+      expiresAt: { type: Date, default: null },
+      attempts: { type: Number, default: 0 },
+      maxAttempts: { type: Number, default: 5 },
+      lastSentAt: { type: Date, default: null },
+      verifiedAt: { type: Date, default: null },
+      verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    },
+    statusHistory: [
+      {
+        status: { type: String, enum: ORDER_STATUSES },
+        at: { type: Date, default: Date.now },
+        note: String,
+        updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      },
+    ],
     deliveredAt: Date,
     cancelledAt: Date,
   },
@@ -44,6 +101,8 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1 });
+orderSchema.index({ assignedAgent: 1, status: 1 });
+orderSchema.index({ deliveryAssignmentStatus: 1 });
 
-export { ORDER_STATUSES };
+export { ORDER_STATUSES, DELIVERY_ASSIGNMENT_STATUSES };
 export default mongoose.model('Order', orderSchema);

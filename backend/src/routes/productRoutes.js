@@ -8,6 +8,7 @@ const router = Router();
 router.get('/', product.getProducts);
 router.get('/suggestions', product.getSuggestions);
 router.get('/home', product.getHomeData);
+router.get('/recommendations', optionalAuth, product.getRecommendations);
 router.get('/admin/all', protect, authorize('admin', 'manager', 'seller'), product.getAdminProducts);
 router.get('/:slug', optionalAuth, product.getProduct);
 

@@ -2,12 +2,12 @@ import { memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { IconHeart, IconShoppingCart, IconEye } from '../ui/icons.jsx';
+import { IconHeart, IconShoppingCart, IconEye, IconBarChart } from '../ui/icons.jsx';
 import toast from 'react-hot-toast';
 import Rating from '../ui/Rating.jsx';
 import { addToCart } from '../../features/cartSlice.js';
 import { toggleWishlist, selectWishlistIds } from '../../features/wishlistSlice.js';
-import { setQuickView } from '../../features/uiSlice.js';
+import { setQuickView, toggleCompare } from '../../features/uiSlice.js';
 import { formatPrice, imgUrl } from '../../utils/format.js';
 
 /**
@@ -19,7 +19,9 @@ function ProductCard({ product }) {
   const navigate = useNavigate();
   const user = useSelector((s) => s.auth.user);
   const wishlistIds = useSelector(selectWishlistIds);
+  const compareItems = useSelector((s) => s.ui.compareItems);
   const inWishlist = wishlistIds.has(String(product._id));
+  const inCompare = compareItems.includes(product.slug);
   const discount =
     product.discountPercent ||
     (product.mrp > product.price ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0);
@@ -48,6 +50,15 @@ function ProductCard({ product }) {
     if (!requireAuth()) return;
     const res = await dispatch(toggleWishlist(product._id));
     if (!res.error) toast.success(inWishlist ? 'Removed from wishlist' : 'Added to wishlist');
+  };
+
+  const handleCompare = () => {
+    if (!inCompare && compareItems.length >= 4) {
+      toast.error('You can compare up to 4 products at once');
+      return;
+    }
+    dispatch(toggleCompare(product.slug));
+    toast.success(inCompare ? 'Removed from compare' : 'Added to compare');
   };
 
   return (
@@ -86,6 +97,18 @@ function ProductCard({ product }) {
           className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#65716A] shadow-sm border border-[#E4EAE6] transition-colors hover:text-[#087F65] hover:bg-[#EAF4EF] opacity-0 group-hover:opacity-100 transition-opacity"
         >
           <IconEye size={16} />
+        </button>
+        <button
+          onClick={handleCompare}
+          aria-label="Toggle compare"
+          title={inCompare ? 'Remove from compare' : 'Add to compare'}
+          className={`flex h-8 w-8 items-center justify-center rounded-full shadow-sm border transition-all opacity-0 group-hover:opacity-100 ${
+            inCompare
+              ? 'bg-[#087F65] text-white border-[#087F65] opacity-100'
+              : 'bg-white/95 text-[#65716A] border-[#E4EAE6] hover:text-[#087F65] hover:bg-[#EAF4EF]'
+          }`}
+        >
+          <IconBarChart size={15} />
         </button>
       </div>
 
