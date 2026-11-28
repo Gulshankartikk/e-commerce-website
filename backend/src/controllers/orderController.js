@@ -126,11 +126,20 @@ export const createCodOrder = catchAsync(async (req, res) => {
 
   const srConfig = getShiprocketConfig();
   if (srConfig.configured && srConfig.autoCreate) {
-    const srResult = await createShipmentForOrder(order._id, {
-      io: req.app.get('io'),
-      throwOnError: false,
-    });
-    if (srResult?.order) order = srResult.order;
+    if (process.env.SHIPROCKET_SYNC_CREATE === 'true') {
+      const srResult = await createShipmentForOrder(order._id, {
+        io: req.app.get('io'),
+        throwOnError: false,
+      });
+      if (srResult?.order) order = srResult.order;
+    } else {
+      setImmediate(() => {
+        createShipmentForOrder(order._id, {
+          io: req.app.get('io'),
+          throwOnError: false,
+        }).catch((err) => console.warn('Background Shiprocket creation warning:', err.message));
+      });
+    }
   }
 
   res.status(201).json({ success: true, order });

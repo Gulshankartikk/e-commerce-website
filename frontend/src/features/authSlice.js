@@ -31,7 +31,11 @@ export const fetchMe = createAsyncThunk('auth/me', async (_, { rejectWithValue }
   try {
     const { data } = await api.get('/auth/me');
     return data.user;
-  } catch (e) { return rejectWithValue(e.message); }
+  } catch (e) {
+    // Only discard token on explicit 401 unauthorized; preserve on transient startup/network errors
+    if (e.status === 401) localStorage.removeItem('lx_token');
+    return rejectWithValue(e.message);
+  }
 });
 
 export const logoutUser = createAsyncThunk('auth/logout', async () => {

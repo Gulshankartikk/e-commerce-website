@@ -45,12 +45,15 @@ export function getShiprocketConfig() {
   const pickupPincode = (process.env.SHIPROCKET_PICKUP_PINCODE || process.env.SHIPROCKET_WAREHOUSE_PINCODE || '400001').trim();
   const webhookToken = (process.env.SHIPROCKET_WEBHOOK_TOKEN || '').trim();
   const autoCreate = String(process.env.SHIPROCKET_AUTO_CREATE ?? 'true').toLowerCase() !== 'false';
+  const hasRealCredentials = Boolean(email && password);
+  const demoMode = !hasRealCredentials && String(process.env.SHIPROCKET_DEMO_MODE || 'false').toLowerCase() === 'true';
 
-  const configured = Boolean(email && password);
+  const configured = hasRealCredentials || demoMode;
   return {
     configured,
-    email,
-    password,
+    demoMode,
+    email: hasRealCredentials ? email : demoMode ? 'demo-api@flashshop.local' : '',
+    password: hasRealCredentials ? password : demoMode ? 'demo-mode-active' : '',
     baseUrl,
     pickupLocation,
     pickupPincode,
@@ -78,11 +81,118 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function demoJson(status, data) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async text() {
+      return JSON.stringify(data);
+    },
+  };
+}
+
+/**
+ * Built-in Shiprocket Demo transport used ONLY when SHIPROCKET_DEMO_MODE=true
+ * and real SHIPROCKET_EMAIL/SHIPROCKET_PASSWORD credentials are not configured.
+ */
+async function shiprocketDemoTransport(url, { method = 'GET', body = null } = {}) {
+  const parsedBody = typeof body === 'string' ? JSON.parse(body) : body || {};
+  const seed = Math.floor(100000 + Math.random() * 900000);
+
+  if (url.endsWith('/auth/login')) {
+    return demoJson(200, { token: 'demo-shiprocket-jwt-token' });
+  }
+  if (url.includes('/settings/company/pickup')) {
+    return demoJson(200, {
+      data: {
+        shipping_address: [
+          {
+            id: 1,
+            pickup_location: process.env.SHIPROCKET_PICKUP_LOCATION || 'Primary',
+            address: process.env.SHIPROCKET_WAREHOUSE_ADDRESS || 'Plot 12, Logistics Park',
+            city: process.env.SHIPROCKET_WAREHOUSE_CITY || 'Mumbai',
+            state: process.env.SHIPROCKET_WAREHOUSE_STATE || 'Maharashtra',
+            pin_code: process.env.SHIPROCKET_PICKUP_PINCODE || '400001',
+          },
+        ],
+      },
+    });
+  }
+  if (url.includes('/courier/serviceability')) {
+    return demoJson(200, {
+      data: {
+        recommended_courier_company_id: 51,
+        available_courier_companies: [
+          { courier_company_id: 51, courier_name: 'Delhivery Surface (Demo)', rate: 59, freight_charge: 59, cod_charges: 0, estimated_delivery_days: '3', etd: '3-4 days', rating: 4.6, is_surface: true },
+          { courier_company_id: 29, courier_name: 'Xpressbees Air (Demo)', rate: 84, freight_charge: 84, cod_charges: 0, estimated_delivery_days: '2', etd: '2 days', rating: 4.5, is_surface: false },
+          { courier_company_id: 10, courier_name: 'Blue Dart Express (Demo)', rate: 112, freight_charge: 112, cod_charges: 0, estimated_delivery_days: '1', etd: '1-2 days', rating: 4.8, is_surface: false },
+        ],
+      },
+    });
+  }
+  if (url.endsWith('/orders/create/adhoc') || url.endsWith('/orders/create/return')) {
+    return demoJson(200, {
+      order_id: Number(`9${seed}`),
+      shipment_id: Number(`8${seed}`),
+      status: 'NEW',
+      status_code: 1,
+    });
+  }
+  if (url.endsWith('/courier/assign/awb')) {
+    const cid = Number(parsedBody?.courier_id) || 51;
+    const courierMap = { 51: 'Delhivery Surface (Demo)', 29: 'Xpressbees Air (Demo)', 10: 'Blue Dart Express (Demo)' };
+    const etd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    return demoJson(200, {
+      awb_assign_status: 1,
+      response: {
+        data: {
+          awb_code: `DEMOAWB${seed}`,
+          courier_company_id: cid,
+          courier_name: courierMap[cid] || 'Delhivery Surface (Demo)',
+          estimated_delivery_date: etd,
+        },
+      },
+    });
+  }
+  if (url.endsWith('/courier/generate/pickup')) {
+    return demoJson(200, {
+      pickup_status: 1,
+      response: {
+        pickup_status: 'scheduled',
+        pickup_token_number: `PKP-DEMO-${seed}`,
+        pickup_scheduled_date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      },
+    });
+  }
+  if (url.endsWith('/courier/generate/label')) {
+    return demoJson(200, { label_created: 1, label_url: '' });
+  }
+  if (url.includes('/courier/track/')) {
+    const nowStr = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    return demoJson(200, {
+      tracking_data: {
+        shipment_status: 20,
+        etd: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        shipment_track: [{ current_status: 'In Transit', courier_name: 'Delhivery Surface (Demo)' }],
+        shipment_track_activities: [
+          { date: nowStr, status: 'In Transit', activity: 'Demo scan: Shipment in transit between regional hubs', location: 'Mumbai Hub' },
+        ],
+      },
+    });
+  }
+  if (url.includes('/orders/cancel')) {
+    return demoJson(200, { message: 'Demo shipment cancelled' });
+  }
+  if (method === 'POST') return demoJson(200, { success: true });
+  return demoJson(200, { success: true });
+}
+
 /**
  * Execute an HTTP call to Shiprocket with timeout and retry support.
  */
 async function executeHttp(url, { method = 'GET', headers = {}, body = null, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-  const transport = customTransport || fetch;
+  const cfg = getShiprocketConfig();
+  const transport = customTransport || (cfg.demoMode ? shiprocketDemoTransport : fetch);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 

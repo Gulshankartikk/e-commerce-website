@@ -25,9 +25,11 @@ import {
   createReverseShipmentForReturn,
 } from '../src/services/shipmentOrchestrator.js';
 import { handleShiprocketWebhook } from '../src/controllers/shiprocketController.js';
+import { createDirectPayment, confirmDirectPayment, getPaymentConfig } from '../src/controllers/paymentController.js';
 import { emitOrderUpdate } from '../src/services/deliveryService.js';
 import Order from '../src/models/Order.js';
 import Product from '../src/models/Product.js';
+import Cart from '../src/models/Cart.js';
 import ReturnRequest from '../src/models/ReturnRequest.js';
 import Notification from '../src/models/Notification.js';
 
@@ -481,6 +483,151 @@ async function runShiprocketSuite() {
       assert.strictEqual(retDoc.reverseShipment.awbCode, 'RVP554433');
       assert.strictEqual(retDoc.status, 'pickup-scheduled');
       assert.strictEqual(retDoc.refundStatus, 'Pickup Scheduled'); // Not auto-refunded!
+    });
+
+    await test('11. Direct Payment Methods (UPI/Card/NetBanking): Validates, signs HMAC, and triggers Shiprocket Prepaid shipment', async () => {
+      resetShiprocketAuthCache();
+      const origOrderCreate = Order.create;
+      const origCartFindOne = Cart.findOne;
+      const origProductUpdate = Product.findByIdAndUpdate;
+
+      const userId = '65f1a2b3c4d5e6f7a8b90002';
+      const mockCart = {
+        user: userId,
+        items: [
+          {
+            savedForLater: false,
+            quantity: 1,
+            product: { _id: '65f1a2b3c4d5e6f7a8b90003', name: 'Nova AirBeat Pro', price: 2999, stock: 10, isActive: true, images: [] },
+            variant: {},
+          },
+        ],
+        coupon: { code: null, discount: 0, freeShipping: false },
+        async save() { return this; },
+      };
+
+      Cart.findOne = () => ({ populate: async () => mockCart, then: (resolve) => resolve(mockCart) });
+      Product.findByIdAndUpdate = async () => ({});
+
+      const createdOrder = makeMockOrder({
+        paymentMethod: 'upi',
+        paymentStatus: 'pending',
+        status: 'pending',
+      });
+      Order.create = async (data) => {
+        Object.assign(createdOrder, data);
+        return createdOrder;
+      };
+      Order.findById = () => {
+        const p = Promise.resolve(createdOrder);
+        p.populate = async () => createdOrder;
+        return p;
+      };
+      Order.findOneAndUpdate = async () => {
+        if (createdOrder.shipment?.shipmentId) return null;
+        createdOrder.shipment.shipmentStatus = 'pending';
+        return createdOrder;
+      };
+
+      setShiprocketTransport(async (url, opts) => {
+        if (url.endsWith('/auth/login')) return makeJsonRes(200, { token: 'sr-tok' });
+        if (url.endsWith('/orders/create/adhoc')) {
+          const body = JSON.parse(opts.body);
+          assert.strictEqual(body.payment_method, 'Prepaid');
+          return makeJsonRes(200, { order_id: 991234, shipment_id: 881234 });
+        }
+        if (url.endsWith('/courier/assign/awb')) {
+          return makeJsonRes(200, { response: { data: { awb_code: 'AWBUPI123', courier_name: 'Bluedart' } } });
+        }
+        return makeJsonRes(404, {});
+      });
+
+      const reqUser = {
+        _id: userId,
+        name: 'Aarav Sharma',
+        email: 'aarav@example.com',
+        addresses: {
+          id: () => ({
+            toObject: () => createdOrder.shippingAddress,
+          }),
+        },
+      };
+
+      let createJson = null;
+      await createDirectPayment(
+        {
+          user: reqUser,
+          body: {
+            addressId: 'addr1',
+            deliveryOption: 'standard',
+            method: 'upi',
+            paymentDetails: { upiId: 'aarav@okaxis' },
+          },
+        },
+        { json: (d) => { createJson = d; } },
+        (err) => { if (err) throw err; }
+      );
+      assert.strictEqual(createJson.success, true);
+      assert.strictEqual(createJson.mode, 'sandbox');
+      assert.ok(createJson.signature);
+
+      // Tampered signature must fail
+      let sigErr = null;
+      await confirmDirectPayment(
+        { user: reqUser, body: { orderId: createdOrder._id, paymentRef: createJson.paymentRef, signature: 'tampered' }, app: { get: () => null } },
+        { json: () => {} },
+        (err) => { sigErr = err; }
+      );
+      assert.strictEqual(sigErr?.statusCode, 400);
+
+      // Valid confirmation marks order paid and auto-creates Shiprocket shipment
+      process.env.SHIPROCKET_SYNC_CREATE = 'true';
+      let confirmJson = null;
+      await confirmDirectPayment(
+        { user: reqUser, body: { orderId: createdOrder._id, paymentRef: createJson.paymentRef, signature: createJson.signature }, app: { get: () => null } },
+        { json: (d) => { confirmJson = d; } },
+        (err) => { if (err) throw err; }
+      );
+      delete process.env.SHIPROCKET_SYNC_CREATE;
+      assert.strictEqual(confirmJson.success, true);
+      assert.strictEqual(createdOrder.paymentStatus, 'paid');
+      assert.strictEqual(createdOrder.status, 'processing');
+      assert.strictEqual(createdOrder.shipment.awbCode, 'AWBUPI123');
+
+      Order.create = origOrderCreate;
+      Cart.findOne = origCartFindOne;
+      Product.findByIdAndUpdate = origProductUpdate;
+    });
+
+    await test('12. Demo Modes: SHIPROCKET_DEMO_MODE and PAYMENT_DEMO_MODE work without external credentials', async () => {
+      resetShiprocketAuthCache();
+      setShiprocketTransport(null);
+      const savedEmail = process.env.SHIPROCKET_EMAIL;
+      const savedPass = process.env.SHIPROCKET_PASSWORD;
+      const savedSrDemo = process.env.SHIPROCKET_DEMO_MODE;
+      const savedPayDemo = process.env.PAYMENT_DEMO_MODE;
+
+      delete process.env.SHIPROCKET_EMAIL;
+      delete process.env.SHIPROCKET_PASSWORD;
+      process.env.SHIPROCKET_DEMO_MODE = 'true';
+      process.env.PAYMENT_DEMO_MODE = 'true';
+
+      const authRes = await authenticateShiprocket({ forceRefresh: true });
+      assert.strictEqual(authRes.token, 'demo-shiprocket-jwt-token');
+
+      let cfgJson = null;
+      getPaymentConfig({}, { json: (d) => { cfgJson = d; } });
+      assert.strictEqual(cfgJson.stripe, true);
+      assert.strictEqual(cfgJson.razorpay, true);
+      assert.strictEqual(cfgJson.stripeMode, 'demo');
+      assert.strictEqual(cfgJson.razorpayMode, 'demo');
+
+      process.env.SHIPROCKET_EMAIL = savedEmail;
+      process.env.SHIPROCKET_PASSWORD = savedPass;
+      if (savedSrDemo === undefined) delete process.env.SHIPROCKET_DEMO_MODE;
+      else process.env.SHIPROCKET_DEMO_MODE = savedSrDemo;
+      if (savedPayDemo === undefined) delete process.env.PAYMENT_DEMO_MODE;
+      else process.env.PAYMENT_DEMO_MODE = savedPayDemo;
     });
   } finally {
     // Restore original methods & env

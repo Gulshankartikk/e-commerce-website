@@ -7,6 +7,7 @@ import ApiFeatures from '../utils/apiFeatures.js';
 import { storeImage, removeImage } from '../middleware/upload.js';
 import { getRatingDistribution } from './reviewController.js';
 import { getPersonalizedRecommendations, getFrequentlyBoughtTogether } from '../services/recommendationService.js';
+import { getCache, setCache, invalidateCacheByPrefix } from '../utils/memoryCache.js';
 
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,8 +45,12 @@ export const getSuggestions = catchAsync(async (req, res) => {
   res.json({ success: true, suggestions });
 });
 
-/** GET /products/home — one round-trip payload for the landing page. */
+/** GET /products/home — one round-trip payload for the landing page (60s server cache). */
 export const getHomeData = catchAsync(async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  const cached = getCache('products:home');
+  if (cached) return res.json(cached);
+
   const sel = 'name slug price mrp images ratingsAverage ratingsCount sold isFlashSale flashSaleEndsAt stock colors';
   const [featured, bestSellers, flashSale, newArrivals, trending] = await Promise.all([
     Product.find({ isActive: true, isFeatured: true }).select(sel).limit(8).lean({ virtuals: true }),
@@ -54,7 +59,9 @@ export const getHomeData = catchAsync(async (req, res) => {
     Product.find({ isActive: true }).sort('-createdAt').select(sel).limit(8).lean({ virtuals: true }),
     Product.find({ isActive: true }).sort('-ratingsCount -sold').select(sel).limit(8).lean({ virtuals: true }),
   ]);
-  res.json({ success: true, featured, bestSellers, flashSale, newArrivals, trending });
+  const payload = { success: true, featured, bestSellers, flashSale, newArrivals, trending };
+  setCache('products:home', payload, 60_000);
+  res.json(payload);
 });
 
 /** GET /products/:slug — details + related; records recently-viewed for logged-in users. */
@@ -71,7 +78,7 @@ export const getProduct = catchAsync(async (req, res, next) => {
           .limit(8)
           .lean({ virtuals: true })
       : Promise.resolve([]),
-    Review.find({ product: product._id, isApproved: true }).populate('user', 'name avatar').sort('-createdAt').limit(20),
+    Review.find({ product: product._id, isApproved: true }).populate('user', 'name avatar').sort('-createdAt').limit(20).lean(),
     getRatingDistribution(product._id),
     getFrequentlyBoughtTogether(product._id, { limit: 4 }),
   ]);
@@ -120,6 +127,7 @@ export const createProduct = catchAsync(async (req, res, next) => {
     body.sizes = [...new Set(body.variants.map((v) => v.size).filter(Boolean))];
   }
   const product = await Product.create(body);
+  invalidateCacheByPrefix('products:');
   res.status(201).json({ success: true, product });
 });
 
@@ -161,6 +169,7 @@ export const updateProduct = catchAsync(async (req, res, next) => {
 
   Object.assign(product, body);
   await product.save();
+  invalidateCacheByPrefix('products:');
   res.json({ success: true, product });
 });
 
@@ -171,6 +180,7 @@ export const deleteProduct = catchAsync(async (req, res, next) => {
   await Promise.all(product.images.map((img) => removeImage(img.publicId)));
   await Review.deleteMany({ product: product._id });
   await product.deleteOne();
+  invalidateCacheByPrefix('products:');
   res.json({ success: true, message: 'Product deleted' });
 });
 
@@ -190,5 +200,6 @@ export const updateStock = catchAsync(async (req, res, next) => {
   if (stock === undefined || Number(stock) < 0) return next(new AppError('Stock must be a non-negative number', 400));
   const product = await Product.findByIdAndUpdate(req.params.id, { stock: Number(stock) }, { new: true });
   if (!product) return next(new AppError('Product not found', 404));
+  invalidateCacheByPrefix('products:');
   res.json({ success: true, product });
 });

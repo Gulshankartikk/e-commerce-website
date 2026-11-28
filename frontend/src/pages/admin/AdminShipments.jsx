@@ -61,6 +61,7 @@ export default function AdminShipments() {
   const debouncedSearch = useDebounce(search, 300);
   const [shipmentStatus, setShipmentStatus] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState('desc');
 
@@ -70,6 +71,7 @@ export default function AdminShipments() {
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(shipmentStatus ? { shipmentStatus } : {}),
     ...(paymentStatus ? { paymentStatus } : {}),
+    ...(paymentMethod ? { paymentMethod } : {}),
     sortBy,
     sortOrder,
   }).toString();
@@ -79,6 +81,7 @@ export default function AdminShipments() {
     debouncedSearch,
     shipmentStatus,
     paymentStatus,
+    paymentMethod,
     sortBy,
     sortOrder,
   ]);
@@ -319,13 +322,19 @@ export default function AdminShipments() {
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-              srConfig?.configured
+              srConfig?.demoMode
+                ? 'border-sky-200 bg-sky-50 text-sky-800'
+                : srConfig?.configured
                 ? 'border-[#087F65]/30 bg-[#EAF4EF] text-[#075E4B]'
                 : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}
           >
             {srConfig?.configured ? <IconCheckCircle2 size={14} /> : <IconAlertCircle size={14} />}
-            {srConfig?.configured ? `Shiprocket Connected (${srConfig.pickupLocation})` : 'Shiprocket Credentials Missing'}
+            {srConfig?.demoMode
+              ? `Shiprocket Demo Mode (${srConfig.pickupLocation})`
+              : srConfig?.configured
+              ? `Shiprocket Connected (${srConfig.pickupLocation})`
+              : 'Shiprocket Credentials Missing'}
           </span>
 
           <button onClick={verifyAuth} disabled={authChecking} className="btn-outline !py-1.5 !px-3 text-xs">
@@ -400,6 +409,24 @@ export default function AdminShipments() {
           <option value="pending">Pending</option>
           <option value="failed">Failed</option>
           <option value="refunded">Refunded</option>
+        </select>
+
+        <select
+          value={paymentMethod}
+          onChange={(e) => {
+            setPaymentMethod(e.target.value);
+            setPage(1);
+          }}
+          className="input-field w-auto !py-2 text-xs"
+          aria-label="Filter by payment method"
+        >
+          <option value="">All payment methods</option>
+          <option value="cod">COD</option>
+          <option value="upi">UPI</option>
+          <option value="card">Card</option>
+          <option value="netbanking">Net Banking</option>
+          <option value="razorpay">Razorpay</option>
+          <option value="stripe">Stripe</option>
         </select>
 
         <div className="flex items-center gap-1.5">

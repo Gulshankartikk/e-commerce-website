@@ -93,7 +93,8 @@ export async function notifyShipmentMilestone(order, milestoneKey, customerEmail
   const spec = MILESTONE_MESSAGES[milestoneKey];
   if (!spec || !order) return false;
 
-  const sentList = order.shipment?.notificationsSent || [];
+  if (!order.shipment) order.shipment = {};
+  const sentList = order.shipment.notificationsSent || [];
   if (sentList.includes(milestoneKey)) {
     return false;
   }

@@ -401,10 +401,14 @@ export const initiateRefund = catchAsync(async (req, res, next) => {
   if (!order) return next(new AppError('Associated order not found', 404));
 
   const method =
-    order.paymentMethod === 'stripe'
+    order.paymentMethod === 'stripe' || order.paymentInfo?.provider === 'stripe'
       ? 'stripe'
-      : order.paymentMethod === 'razorpay'
+      : order.paymentMethod === 'razorpay' || order.paymentInfo?.provider === 'razorpay'
       ? 'razorpay'
+      : ['upi', 'card', 'netbanking'].includes(order.paymentMethod)
+      ? requestedMethod === 'store_credit'
+        ? 'store_credit'
+        : 'bank_transfer'
       : requestedMethod === 'bank_transfer'
       ? 'bank_transfer'
       : 'store_credit';

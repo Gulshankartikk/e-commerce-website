@@ -247,6 +247,12 @@ export default function OrderTracking() {
           </div>
           <p className="mt-1 text-xs text-[#65716A]">
             {tracking.orderDate && `Ordered ${formatDate(tracking.orderDate)} · `}
+            {tracking.paymentMethod && (
+              <>
+                Payment: <span className="uppercase font-semibold text-[#202923]">{tracking.paymentMethod}</span>{' '}
+                <span className="capitalize">({tracking.paymentStatus})</span> ·{' '}
+              </>
+            )}
             {tracking.estimatedDeliveryAt
               ? `Estimated delivery: ${formatDate(tracking.estimatedDeliveryAt)}`
               : 'Real-time dispatch & carrier tracking'}

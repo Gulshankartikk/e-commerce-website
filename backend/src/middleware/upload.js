@@ -1,11 +1,15 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 import AppError from '../utils/AppError.js';
 import cloudinary, { cloudinaryEnabled } from '../config/cloudinary.js';
 
-// Local uploads dir (fallback when Cloudinary is not configured)
-const UPLOAD_DIR = path.resolve('uploads');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Local uploads dir (fallback when Cloudinary is not configured — aligned with backend/server.js)
+const UPLOAD_DIR = path.resolve(__dirname, '../../uploads');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const storage = multer.memoryStorage();

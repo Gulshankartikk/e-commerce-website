@@ -1,7 +1,13 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load backend/.env regardless of working directory (root vs backend/)
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config();
-dotenv.config({ path: path.resolve('backend/.env') });
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -15,6 +21,7 @@ import { connectDB } from './src/config/db.js';
 import { configureCloudinary } from './src/config/cloudinary.js';
 import { notFound, errorHandler } from './src/middleware/errorHandler.js';
 import { sanitizeInput } from './src/middleware/validate.js';
+import { compressResponse } from './src/middleware/compress.js';
 
 import authRoutes from './src/routes/authRoutes.js';
 import productRoutes from './src/routes/productRoutes.js';
@@ -35,6 +42,7 @@ import deliveryRoutes from './src/routes/deliveryRoutes.js';
 import returnRoutes from './src/routes/returnRoutes.js';
 import shiprocketRoutes from './src/routes/shiprocketRoutes.js';
 import { handleShiprocketWebhook } from './src/controllers/shiprocketController.js';
+import { getPaymentConfig } from './src/controllers/paymentController.js';
 import Product from './src/models/Product.js';
 import { seedData } from './seed/seed.js';
 import { setupSocketHandlers } from './src/services/socketService.js';
@@ -79,6 +87,7 @@ app.set('io', io);
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: corsOriginDelegate, credentials: true }));
+app.use(compressResponse);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
@@ -99,6 +108,16 @@ app.use('/api', rateLimit({
   message: { success: false, message: 'Too many requests. Please slow down' },
 }));
 
+/* ---------- Static & Health (non-blocking — never wait for DB) ---------- */
+const API = '/api/v1';
+const healthHandler = (req, res) =>
+  res.json({ success: true, status: 'ok', service: 'FlashShop AI Shopping API', uptime: process.uptime() });
+app.get('/api/health', healthHandler);
+app.get(`${API}/health`, healthHandler);
+app.get(`${API}/payments/config`, getPaymentConfig);
+app.use('/uploads', express.static(path.resolve(__dirname, 'uploads'), { maxAge: '7d', immutable: true }));
+app.use('/uploads', express.static(path.resolve('uploads'), { maxAge: '7d', immutable: true }));
+
 /* ---------- Database connection guard for serverless/Vercel ---------- */
 app.use(async (req, res, next) => {
   try {
@@ -109,14 +128,7 @@ app.use(async (req, res, next) => {
   }
 });
 
-/* ---------- Static: locally stored uploads (Cloudinary fallback) ---------- */
-app.use('/uploads', express.static(path.resolve('uploads'), { maxAge: '7d', immutable: true }));
-
 /* ---------- Routes ---------- */
-const API = '/api/v1';
-const healthHandler = (req, res) => res.json({ success: true, status: 'ok', service: 'FlashShop AI Shopping API', uptime: process.uptime() });
-app.get('/api/health', healthHandler);
-app.get(`${API}/health`, healthHandler);
 app.use(`${API}/auth`, authRoutes);
 app.use(`${API}/products`, productRoutes);
 app.use(`${API}/categories`, categoryRoutes);
@@ -170,17 +182,17 @@ server.on('clientError', (err, socket) => {
 let listenRetryTimer = null;
 let listenRetries = 0;
 let isShuttingDown = false;
-const MAX_LISTEN_RETRIES = 5;
+const MAX_LISTEN_RETRIES = 8;
 
 const listenServer = () => {
-  if (isShuttingDown) return;
+  if (isShuttingDown || server.listening) return;
   server.listen(PORT, '0.0.0.0', () => {
     listenRetries = 0;
     console.log(`🚀 FlashShop API running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
   });
 };
 
-// Handle port busy gracefully during hot-reloads / watch restarts
+// Handle port busy gracefully during hot-reloads / watch restarts / OS wakeups
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE' && !isShuttingDown) {
     listenRetries += 1;
@@ -189,6 +201,7 @@ server.on('error', (err) => {
       process.exit(1);
     }
     console.warn(`⚠️ Port ${PORT} is temporarily busy. Retrying (${listenRetries}/${MAX_LISTEN_RETRIES}) in 1 second...`);
+    if (listenRetryTimer) clearTimeout(listenRetryTimer);
     listenRetryTimer = setTimeout(listenServer, 1000);
   } else {
     console.error('Server error:', err);
@@ -200,7 +213,7 @@ if (!process.env.VERCEL) {
   listenServer();
 }
 
-const start = async () => {
+const start = async (retryAttempt = 0) => {
   configureCloudinary();
   try {
     await connectDB();
@@ -211,6 +224,11 @@ const start = async () => {
     }
   } catch (err) {
     console.warn('⚠️ Startup DB/seed check warning:', err.message);
+    if (!isShuttingDown && !process.env.VERCEL && retryAttempt < 3) {
+      const delayMs = (retryAttempt + 1) * 3000;
+      console.log(`🔄 Retrying DB connection in ${delayMs / 1000}s...`);
+      setTimeout(() => start(retryAttempt + 1), delayMs).unref();
+    }
   }
 };
 start();

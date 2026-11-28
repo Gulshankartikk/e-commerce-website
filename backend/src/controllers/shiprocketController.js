@@ -42,6 +42,7 @@ export const getShiprocketStatusConfig = (req, res) => {
   res.json({
     success: true,
     configured: cfg.configured,
+    demoMode: cfg.demoMode,
     baseUrl: cfg.baseUrl,
     pickupLocation: cfg.pickupLocation,
     pickupPincode: cfg.pickupPincode,
@@ -476,6 +477,7 @@ export const getAdminShipments = catchAsync(async (req, res) => {
     search = '',
     shipmentStatus = '',
     paymentStatus = '',
+    paymentMethod = '',
     courierName = '',
     sortBy = 'createdAt',
     sortOrder = 'desc',
@@ -497,6 +499,7 @@ export const getAdminShipments = catchAsync(async (req, res) => {
     }
   }
   if (paymentStatus) filter.paymentStatus = paymentStatus;
+  if (paymentMethod) filter.paymentMethod = paymentMethod;
   if (courierName) {
     const escaped = String(courierName).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter['shipment.courierName'] = { $regex: escaped, $options: 'i' };
