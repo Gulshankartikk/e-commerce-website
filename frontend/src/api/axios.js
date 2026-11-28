@@ -18,7 +18,7 @@ if (rawApiUrl.startsWith('http')) {
 /** Pre-configured axios instance — cookies + JSON, base /api/v1. */
 const api = axios.create({
   baseURL: normalizedBaseURL,
-  timeout: 35000,
+  timeout: 90000,
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -31,7 +31,7 @@ api.interceptors.request.use((config) => {
 });
 
 const RETRYABLE_METHODS = new Set(['get', 'head', 'options']);
-const RETRY_DELAYS_MS = [500, 1200, 2500];
+const RETRY_DELAYS_MS = [600, 1500, 3000, 5000];
 
 // Normalize error messages and retry transient startup / cold-start failures on safe idempotent requests
 api.interceptors.response.use(

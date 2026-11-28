@@ -7,7 +7,7 @@ const router = Router();
 
 const webhookLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 120,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many webhook requests' },

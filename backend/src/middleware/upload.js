@@ -19,8 +19,8 @@ const fileFilter = (req, file, cb) => {
   else cb(new AppError('Only image files (png, jpg, webp, avif, gif) are allowed', 400));
 };
 
-/** Multer instance: images only, 5MB cap, up to 6 files. */
-export const upload = multer({ storage, fileFilter, limits: { fileSize: 5 * 1024 * 1024, files: 6 } });
+/** Multer instance: images only, 20MB cap, up to 12 files. */
+export const upload = multer({ storage, fileFilter, limits: { fileSize: 20 * 1024 * 1024, files: 12 } });
 
 /**
  * Upload one buffer to Cloudinary (if configured) or local disk.

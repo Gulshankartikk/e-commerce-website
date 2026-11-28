@@ -91,7 +91,7 @@ export const addToCart = catchAsync(async (req, res, next) => {
   );
   const newQty = (existing?.quantity || 0) + addQty;
   if (newQty > product.stock) return next(new AppError(`Only ${product.stock} left in stock`, 400));
-  if (newQty > 10) return next(new AppError('Maximum 10 units per product', 400));
+  if (newQty > 100) return next(new AppError('Maximum 100 units per product', 400));
 
   if (existing) existing.quantity = newQty;
   else cart.items.push({ product: productId, quantity: addQty, variant });
@@ -112,7 +112,7 @@ export const updateCartItem = catchAsync(async (req, res, next) => {
   if (!item) return next(new AppError('Cart item not found', 404));
   const qty = Math.floor(Number(quantity));
   if (!Number.isFinite(qty) || qty < 1) return next(new AppError('Quantity must be at least 1', 400));
-  if (qty > 10) return next(new AppError('Maximum 10 units per product', 400));
+  if (qty > 100) return next(new AppError('Maximum 100 units per product', 400));
   if (item.product?.stock !== undefined && qty > item.product.stock) {
     return next(new AppError(`Only ${item.product.stock} left in stock`, 400));
   }

@@ -58,8 +58,8 @@ export const connectDB = async () => {
     .connect(uri, {
       maxPoolSize: 10,
       minPoolSize: 2,
-      serverSelectionTimeoutMS: 8000,
-      socketTimeoutMS: 45000,
+      serverSelectionTimeoutMS: 30000,
+      socketTimeoutMS: 120000,
       heartbeatFrequencyMS: 10000,
     })
     .then((conn) => {

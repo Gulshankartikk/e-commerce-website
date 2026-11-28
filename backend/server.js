@@ -88,8 +88,8 @@ app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: corsOriginDelegate, credentials: true }));
 app.use(compressResponse);
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 // NoSQL injection protection (strips $ and . operators from user input)
 app.use((req, res, next) => {
@@ -102,7 +102,7 @@ app.use(sanitizeInput);
 // Global API rate limit
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 500,
+  max: 5000,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests. Please slow down' },
@@ -170,8 +170,9 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 
 // Prevent keep-alive timeout mismatch ECONNRESET between proxies (Vite/Render) and Node
-server.keepAliveTimeout = 65000;
-server.headersTimeout = 66000;
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 125000;
+server.requestTimeout = 120000;
 
 // Ignore aborted/reset client sockets cleanly instead of letting socket errors destabilize the server
 server.on('clientError', (err, socket) => {
@@ -182,7 +183,7 @@ server.on('clientError', (err, socket) => {
 let listenRetryTimer = null;
 let listenRetries = 0;
 let isShuttingDown = false;
-const MAX_LISTEN_RETRIES = 8;
+const MAX_LISTEN_RETRIES = 15;
 
 const listenServer = () => {
   if (isShuttingDown || server.listening) return;
@@ -200,9 +201,9 @@ server.on('error', (err) => {
       console.error(`❌ Port ${PORT} is still in use after ${MAX_LISTEN_RETRIES} retries. Please stop the existing process on port ${PORT}.`);
       process.exit(1);
     }
-    console.warn(`⚠️ Port ${PORT} is temporarily busy. Retrying (${listenRetries}/${MAX_LISTEN_RETRIES}) in 1 second...`);
+    console.warn(`⚠️ Port ${PORT} is temporarily busy. Retrying (${listenRetries}/${MAX_LISTEN_RETRIES}) in 350ms...`);
     if (listenRetryTimer) clearTimeout(listenRetryTimer);
-    listenRetryTimer = setTimeout(listenServer, 1000);
+    listenRetryTimer = setTimeout(listenServer, 350);
   } else {
     console.error('Server error:', err);
   }
@@ -224,8 +225,8 @@ const start = async (retryAttempt = 0) => {
     }
   } catch (err) {
     console.warn('⚠️ Startup DB/seed check warning:', err.message);
-    if (!isShuttingDown && !process.env.VERCEL && retryAttempt < 3) {
-      const delayMs = (retryAttempt + 1) * 3000;
+    if (!isShuttingDown && !process.env.VERCEL && retryAttempt < 6) {
+      const delayMs = Math.min(15000, (retryAttempt + 1) * 3000);
       console.log(`🔄 Retrying DB connection in ${delayMs / 1000}s...`);
       setTimeout(() => start(retryAttempt + 1), delayMs).unref();
     }
@@ -233,7 +234,7 @@ const start = async (retryAttempt = 0) => {
 };
 start();
 
-// Graceful cleanup on shutdown — close idle keep-alive sockets immediately so watch restarts don't hang or reset active connections
+// Graceful cleanup on shutdown — disconnect active Socket.IO/HTTP sockets immediately so watch restarts rebind port 5000 instantaneously
 const shutdown = () => {
   if (isShuttingDown) return;
   isShuttingDown = true;
@@ -244,16 +245,17 @@ const shutdown = () => {
   const forceExitTimer = setTimeout(() => {
     server.closeAllConnections?.();
     process.exit(0);
-  }, 1000);
+  }, 300);
   forceExitTimer.unref();
 
   try {
+    io.disconnectSockets?.(true);
     io.close();
+    server.closeAllConnections?.();
     server.close(() => {
       clearTimeout(forceExitTimer);
       process.exit(0);
     });
-    server.closeIdleConnections?.();
   } catch (_) {
     process.exit(0);
   }

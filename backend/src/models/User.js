@@ -63,7 +63,7 @@ userSchema.methods.createToken = function (field) {
   const raw = crypto.randomBytes(32).toString('hex');
   const hashed = crypto.createHash('sha256').update(raw).digest('hex');
   this[`${field}Token`] = hashed;
-  this[`${field}Expires`] = Date.now() + 1000 * 60 * 60; // 1 hour
+  this[`${field}Expires`] = Date.now() + 1000 * 60 * 60 * 24; // 24 hours
   return raw;
 };
 

@@ -34,7 +34,12 @@ export function getSocket() {
   socketInstance = io(url, {
     auth: { token },
     withCredentials: true,
-    transports: ['websocket', 'polling'],
+    // Start with HTTP polling so Vite dev proxy handles backend startup/restarts cleanly before upgrading to WebSocket
+    transports: ['polling', 'websocket'],
+    timeout: 60000,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1500,
+    reconnectionDelayMax: 10000,
     autoConnect: true,
   });
 

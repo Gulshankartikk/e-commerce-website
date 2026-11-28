@@ -6,8 +6,8 @@ import { validateBody } from '../middleware/validate.js';
 
 const router = Router();
 
-// Tighter limit on credential endpoints to slow brute-force attempts
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { success: false, message: 'Too many attempts. Try again in 15 minutes' } });
+// Generous limit on credential endpoints while protecting against abuse
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: { success: false, message: 'Too many attempts. Try again in 15 minutes' } });
 
 router.post('/register', authLimiter, validateBody({
   name: { required: true, minLen: 2, maxLen: 60, label: 'Name' },

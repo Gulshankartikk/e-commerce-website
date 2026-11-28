@@ -10,9 +10,9 @@
  */
 
 const DEFAULT_BASE_URL = 'https://apiv2.shiprocket.in/v1/external';
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 45000;
 const TOKEN_TTL_MS = 9.5 * 24 * 60 * 60 * 1000; // Shiprocket tokens last 10 days; refresh proactively at 9.5 days
-const MAX_RETRIES = 2;
+const MAX_RETRIES = 3;
 
 let tokenCache = {
   token: null,
