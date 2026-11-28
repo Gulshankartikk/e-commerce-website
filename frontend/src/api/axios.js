@@ -31,10 +31,32 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Normalize error messages so the UI can always show err.message
+const RETRYABLE_METHODS = new Set(['get', 'head', 'options']);
+const MAX_TRANSIENT_RETRIES = 2;
+
+// Normalize error messages and retry transient proxy/startup failures on safe idempotent requests
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  async (err) => {
+    const config = err.config;
+    const method = config?.method?.toLowerCase();
+    const status = err.response?.status;
+    const isTransientProxyFailure =
+      err.code === 'ERR_NETWORK' ||
+      status === 502 ||
+      status === 503 ||
+      status === 504 ||
+      (status === 500 && !err.response?.data?.message);
+
+    if (config && RETRYABLE_METHODS.has(method) && isTransientProxyFailure) {
+      config.__retryCount = config.__retryCount || 0;
+      if (config.__retryCount < MAX_TRANSIENT_RETRIES) {
+        config.__retryCount += 1;
+        await new Promise((r) => setTimeout(r, config.__retryCount * 400));
+        return api(config);
+      }
+    }
+
     const message = err.response?.data?.message || (err.code === 'ERR_NETWORK' ? 'Cannot reach the server. Is the backend running?' : 'Something went wrong');
     return Promise.reject(Object.assign(new Error(message), { status: err.response?.status, data: err.response?.data }));
   }

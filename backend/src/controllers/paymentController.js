@@ -6,6 +6,8 @@ import Cart from '../models/Cart.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import { buildOrderFromCart, finalizeOrder, sendOrderEmail } from './orderController.js';
+import { getShiprocketConfig } from '../services/shiprocketService.js';
+import { createShipmentForOrder } from '../services/shipmentOrchestrator.js';
 
 const stripe = () => {
   if (!process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY === 'sk_test_xxx') {
@@ -59,7 +61,18 @@ export const confirmStripePayment = catchAsync(async (req, res, next) => {
   const cart = await Cart.findOne({ user: order.user });
   await finalizeOrder(order, cart);
   sendOrderEmail(order, req.user.email, req.user.name);
-  res.json({ success: true, order });
+
+  let updatedOrder = order;
+  const srConfig = getShiprocketConfig();
+  if (srConfig.configured && srConfig.autoCreate) {
+    const srResult = await createShipmentForOrder(order._id, {
+      io: req.app.get('io'),
+      throwOnError: false,
+    });
+    if (srResult?.order) updatedOrder = srResult.order;
+  }
+
+  res.json({ success: true, order: updatedOrder });
 });
 
 /** POST /payments/razorpay/create-order */
@@ -116,7 +129,18 @@ export const verifyRazorpayPayment = catchAsync(async (req, res, next) => {
   const cart = await Cart.findOne({ user: order.user });
   await finalizeOrder(order, cart);
   sendOrderEmail(order, req.user.email, req.user.name);
-  res.json({ success: true, order });
+
+  let updatedOrder = order;
+  const srConfig = getShiprocketConfig();
+  if (srConfig.configured && srConfig.autoCreate) {
+    const srResult = await createShipmentForOrder(order._id, {
+      io: req.app.get('io'),
+      throwOnError: false,
+    });
+    if (srResult?.order) updatedOrder = srResult.order;
+  }
+
+  res.json({ success: true, order: updatedOrder });
 });
 
 /** GET /payments/config — which gateways are live (frontend hides dead options). */

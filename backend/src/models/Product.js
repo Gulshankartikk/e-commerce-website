@@ -34,6 +34,14 @@ const productSchema = new mongoose.Schema(
     flashSaleEndsAt: { type: Date },
     isActive: { type: Boolean, default: true },
     tags: [{ type: String, trim: true, lowercase: true }],
+    shipping: {
+      weightKg: { type: Number, default: 0.5, min: 0.05 },
+      lengthCm: { type: Number, default: 15, min: 1 },
+      breadthCm: { type: Number, default: 12, min: 1 },
+      heightCm: { type: Number, default: 10, min: 1 },
+      sku: { type: String, trim: true, default: '' },
+      hsn: { type: String, trim: true, default: '' },
+    },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

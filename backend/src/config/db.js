@@ -19,7 +19,10 @@ export const connectDB = async () => {
     throw err;
   }
   connectPromise = mongoose
-    .connect(uri)
+    .connect(uri, {
+      serverSelectionTimeoutMS: 10000,
+      socketTimeoutMS: 45000,
+    })
     .then((conn) => {
       console.log(`✅ MongoDB connected: ${conn.connection.host}`);
       return conn.connection;

@@ -187,5 +187,11 @@ export function setupSocketHandlers(io) {
         if (typeof ack === 'function') ack({ ok: false, message: err.message });
       }
     });
+
+    socket.on('disconnect', () => {
+      socket.leave(`user:${userId}`);
+      socket.leave(`agent:${userId}`);
+      socket.leave('staff');
+    });
   });
 }

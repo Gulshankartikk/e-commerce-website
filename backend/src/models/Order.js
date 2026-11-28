@@ -42,6 +42,58 @@ const DELIVERY_ASSIGNMENT_STATUSES = [
   'cancelled',
 ];
 
+const SHIPMENT_STATUSES = [
+  'not_created',
+  'pending',
+  'created',
+  'awb_assigned',
+  'pickup_scheduled',
+  'pickup_queued',
+  'ready_for_pickup',
+  'picked_up',
+  'in_transit',
+  'reached_destination_hub',
+  'out_for_delivery',
+  'delivered',
+  'pickup_failed',
+  'delivery_failed',
+  'delayed',
+  'rto_initiated',
+  'rto_delivered',
+  'cancelled',
+  'lost_damaged',
+  'creation_failed',
+];
+
+const shipmentTrackingEventSchema = new mongoose.Schema(
+  {
+    status: { type: String, default: '' },
+    normalizedStatus: { type: String, default: '' },
+    rawStatusId: { type: Number, default: null },
+    activity: { type: String, default: '' },
+    location: { type: String, default: '' },
+    timestamp: { type: Date, default: Date.now },
+    eventHash: { type: String, default: '' },
+    source: {
+      type: String,
+      enum: ['shiprocket_api', 'shiprocket_webhook', 'admin', 'system'],
+      default: 'shiprocket_api',
+    },
+  },
+  { _id: false }
+);
+
+const shipmentAuditSchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true },
+    note: { type: String, default: '' },
+    actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    at: { type: Date, default: Date.now },
+    success: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, unique: true, required: true },
@@ -95,6 +147,40 @@ const orderSchema = new mongoose.Schema(
     ],
     deliveredAt: Date,
     cancelledAt: Date,
+    shipment: {
+      provider: { type: String, enum: ['shiprocket', 'internal', 'none'], default: 'none' },
+      shiprocketOrderId: { type: String, default: null },
+      shipmentId: { type: String, default: null },
+      awbCode: { type: String, default: null },
+      courierName: { type: String, default: null },
+      courierCompanyId: { type: String, default: null },
+      trackingUrl: { type: String, default: null },
+      labelUrl: { type: String, default: null },
+      manifestUrl: { type: String, default: null },
+      pickupLocation: { type: String, default: null },
+      pickupStatus: { type: String, default: null },
+      pickupTokenNumber: { type: String, default: null },
+      shipmentStatus: { type: String, enum: SHIPMENT_STATUSES, default: 'not_created' },
+      rawStatus: { type: String, default: null },
+      rawStatusId: { type: Number, default: null },
+      createdAt: { type: Date, default: null },
+      estimatedDeliveryDate: { type: Date, default: null },
+      pickupScheduledDate: { type: Date, default: null },
+      lastTrackingUpdate: { type: Date, default: null },
+      lastWebhookEventAt: { type: Date, default: null },
+      lastError: { type: String, default: null },
+      retryCount: { type: Number, default: 0 },
+      idempotencyKey: { type: String, default: null },
+      dimensions: {
+        lengthCm: { type: Number, default: 15 },
+        breadthCm: { type: Number, default: 12 },
+        heightCm: { type: Number, default: 10 },
+        weightKg: { type: Number, default: 0.5 },
+      },
+      trackingHistory: [shipmentTrackingEventSchema],
+      auditLog: [shipmentAuditSchema],
+      notificationsSent: [{ type: String }],
+    },
   },
   { timestamps: true }
 );
@@ -103,6 +189,11 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1 });
 orderSchema.index({ assignedAgent: 1, status: 1 });
 orderSchema.index({ deliveryAssignmentStatus: 1 });
+orderSchema.index({ 'shipment.shipmentId': 1 }, { sparse: true });
+orderSchema.index({ 'shipment.awbCode': 1 }, { sparse: true });
+orderSchema.index({ 'shipment.shiprocketOrderId': 1 }, { sparse: true });
+orderSchema.index({ 'shipment.shipmentStatus': 1 });
+orderSchema.index({ 'shipment.idempotencyKey': 1 }, { sparse: true });
 
-export { ORDER_STATUSES, DELIVERY_ASSIGNMENT_STATUSES };
+export { ORDER_STATUSES, DELIVERY_ASSIGNMENT_STATUSES, SHIPMENT_STATUSES };
 export default mongoose.model('Order', orderSchema);

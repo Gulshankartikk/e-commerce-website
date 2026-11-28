@@ -33,6 +33,8 @@ import adminRoutes from './src/routes/adminRoutes.js';
 import aiRoutes from './src/routes/aiRoutes.js';
 import deliveryRoutes from './src/routes/deliveryRoutes.js';
 import returnRoutes from './src/routes/returnRoutes.js';
+import shiprocketRoutes from './src/routes/shiprocketRoutes.js';
+import { handleShiprocketWebhook } from './src/controllers/shiprocketController.js';
 import Product from './src/models/Product.js';
 import { seedData } from './seed/seed.js';
 import { setupSocketHandlers } from './src/services/socketService.js';
@@ -132,6 +134,12 @@ app.use(`${API}/admin`, adminRoutes);
 app.use(`${API}/ai`, aiRoutes);
 app.use(`${API}/delivery`, deliveryRoutes);
 app.use(`${API}/returns`, returnRoutes);
+app.use(`${API}/shiprocket`, shiprocketRoutes);
+app.use('/api/shiprocket', shiprocketRoutes);
+app.use('/api/admin', adminRoutes);
+// Non-restricted webhook alias (Shiprocket rejects callback URLs containing "shiprocket", "sr", etc.)
+app.post(`${API}/webhooks/logistics`, handleShiprocketWebhook);
+app.post('/api/webhooks/logistics', handleShiprocketWebhook);
 
 // Optional helper to populate initial catalog on remote deployments
 app.get(`${API}/seed-database`, async (req, res) => {
@@ -153,16 +161,35 @@ const PORT = process.env.PORT || 5000;
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
+// Ignore aborted/reset client sockets cleanly instead of letting socket errors destabilize the server
+server.on('clientError', (err, socket) => {
+  if (err.code === 'ECONNRESET' || !socket.writable) return;
+  socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
+
+let listenRetryTimer = null;
+let listenRetries = 0;
+let isShuttingDown = false;
+const MAX_LISTEN_RETRIES = 5;
+
+const listenServer = () => {
+  if (isShuttingDown) return;
+  server.listen(PORT, '0.0.0.0', () => {
+    listenRetries = 0;
+    console.log(`🚀 FlashShop API running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
+  });
+};
+
 // Handle port busy gracefully during hot-reloads / watch restarts
 server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.warn(`⚠️ Port ${PORT} is temporarily busy. Retrying in 1.5 seconds...`);
-    setTimeout(() => {
-      try {
-        server.close();
-      } catch (_) {}
-      server.listen(PORT, '0.0.0.0', () => console.log(`🚀 FlashShop API running on port ${PORT} (${process.env.NODE_ENV || 'development'})`));
-    }, 1500);
+  if (err.code === 'EADDRINUSE' && !isShuttingDown) {
+    listenRetries += 1;
+    if (listenRetries > MAX_LISTEN_RETRIES) {
+      console.error(`❌ Port ${PORT} is still in use after ${MAX_LISTEN_RETRIES} retries. Please stop the existing process on port ${PORT}.`);
+      process.exit(1);
+    }
+    console.warn(`⚠️ Port ${PORT} is temporarily busy. Retrying (${listenRetries}/${MAX_LISTEN_RETRIES}) in 1 second...`);
+    listenRetryTimer = setTimeout(listenServer, 1000);
   } else {
     console.error('Server error:', err);
   }
@@ -170,7 +197,7 @@ server.on('error', (err) => {
 
 // Bind port immediately so incoming Vite proxy requests never encounter ECONNREFUSED during startup
 if (!process.env.VERCEL) {
-  server.listen(PORT, '0.0.0.0', () => console.log(`🚀 FlashShop API running on port ${PORT} (${process.env.NODE_ENV || 'development'})`));
+  listenServer();
 }
 
 const start = async () => {
@@ -188,10 +215,27 @@ const start = async () => {
 };
 start();
 
-// Graceful cleanup on shutdown
+// Graceful cleanup on shutdown — close idle keep-alive sockets immediately so watch restarts don't hang or reset active connections
 const shutdown = () => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  if (listenRetryTimer) {
+    clearTimeout(listenRetryTimer);
+    listenRetryTimer = null;
+  }
+  const forceExitTimer = setTimeout(() => {
+    server.closeAllConnections?.();
+    process.exit(0);
+  }, 1000);
+  forceExitTimer.unref();
+
   try {
-    server.close(() => process.exit(0));
+    io.close();
+    server.close(() => {
+      clearTimeout(forceExitTimer);
+      process.exit(0);
+    });
+    server.closeIdleConnections?.();
   } catch (_) {
     process.exit(0);
   }

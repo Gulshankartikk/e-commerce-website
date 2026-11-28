@@ -13,6 +13,9 @@ import { generateInvoicePDF } from '../utils/invoice.js';
 import { sendEmail, emailTemplate } from '../utils/sendEmail.js';
 import { isValidOrderTransition, emitOrderUpdate } from '../services/deliveryService.js';
 import { issueDeliveryOtp } from '../services/otpService.js';
+import { getShiprocketConfig } from '../services/shiprocketService.js';
+import { createShipmentForOrder, cancelShipmentForOrder } from '../services/shipmentOrchestrator.js';
+import { buildShipmentTimelineState } from '../services/shiprocketStatusMapper.js';
 
 const CART_POPULATE = { path: 'items.product', select: 'name slug price mrp images stock isActive' };
 
@@ -117,9 +120,19 @@ export const createCodOrder = catchAsync(async (req, res) => {
   const { orderData, cart } = await buildOrderFromCart(req.user, { ...req.body, paymentMethod: 'cod' });
   orderData.status = 'confirmed';
   orderData.statusHistory.push({ status: 'confirmed', note: 'Confirmed — payment on delivery' });
-  const order = await Order.create(orderData);
+  let order = await Order.create(orderData);
   await finalizeOrder(order, cart);
   sendOrderEmail(order, req.user.email, req.user.name);
+
+  const srConfig = getShiprocketConfig();
+  if (srConfig.configured && srConfig.autoCreate) {
+    const srResult = await createShipmentForOrder(order._id, {
+      io: req.app.get('io'),
+      throwOnError: false,
+    });
+    if (srResult?.order) order = srResult.order;
+  }
+
   res.status(201).json({ success: true, order });
 });
 
@@ -174,20 +187,29 @@ export const getOrderTracking = catchAsync(async (req, res, next) => {
     tracking: {
       orderId: order._id,
       orderNumber: order.orderNumber,
+      orderDate: order.createdAt,
       status: order.status,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      totalPrice: order.totalPrice,
+      items: order.items,
       deliveryAssignmentStatus: order.deliveryAssignmentStatus,
       deliveryOption: order.deliveryOption,
-      estimatedDeliveryAt: order.estimatedDeliveryAt,
+      estimatedDeliveryAt: order.shipment?.estimatedDeliveryDate || order.estimatedDeliveryAt,
       dispatchedAt: order.dispatchedAt,
       outForDeliveryAt: order.outForDeliveryAt,
       deliveredAt: order.deliveredAt,
       statusHistory: order.statusHistory,
       shippingAddress: {
         fullName: order.shippingAddress?.fullName,
+        line1: order.shippingAddress?.line1,
+        line2: order.shippingAddress?.line2,
         city: order.shippingAddress?.city,
         state: order.shippingAddress?.state,
         pincode: order.shippingAddress?.pincode,
       },
+      shipment: order.shipment || null,
+      shipmentTimeline: buildShipmentTimelineState(order),
       trackingActive: Boolean(order.trackingMeta?.trackingActive && activeDelivery),
       trackingMeta: order.trackingMeta,
       otpRequired: activeDelivery,
@@ -235,6 +257,13 @@ export const cancelMyOrder = catchAsync(async (req, res, next) => {
     await Promise.all(order.items.map((i) => Product.findByIdAndUpdate(i.product, { $inc: { stock: i.quantity, sold: -i.quantity } })));
   }
   await order.save();
+  if (order.shipment?.shipmentId && order.shipment?.shipmentStatus !== 'cancelled') {
+    await cancelShipmentForOrder(order._id, {
+      reason: 'Order cancelled by customer',
+      actorId: req.user._id,
+      io: req.app.get('io'),
+    }).catch((err) => console.warn('Shiprocket cancel on order cancel failed:', err.message));
+  }
   await Notification.create({
     user: order.user, title: 'Order cancelled', type: 'order',
     message: `Order ${order.orderNumber} was cancelled. Any payment will be refunded in 5–7 business days.`,

@@ -5,7 +5,7 @@ import api from '../../api/axios.js';
 import Modal from '../../components/ui/Modal.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
-import { formatPrice, formatDateTime, imgUrl } from '../../utils/format.js';
+import { formatPrice, formatDateTime, imgUrl, SHIPMENT_STATUS_COLORS, formatShipmentStatus } from '../../utils/format.js';
 
 /** Admin Return & Refund Management dashboard (/admin/returns). */
 export default function AdminReturns() {
@@ -62,6 +62,32 @@ export default function AdminReturns() {
     try {
       await api.put(`/returns/${retId}/received`, { restock: true });
       toast.success('Product marked received & restocked');
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateReverseShipment = async (retId) => {
+    setBusy(true);
+    try {
+      const { data: resData } = await api.post(`/shiprocket/returns/${retId}/reverse-shipment`, {});
+      toast.success(`Reverse pickup created (${resData.returnRequest?.reverseShipment?.awbCode || resData.returnRequest?.reverseShipment?.shipmentId})`);
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRefreshReverseTracking = async (retId) => {
+    setBusy(true);
+    try {
+      await api.post(`/shiprocket/returns/${retId}/refresh-tracking`);
+      toast.success('Reverse shipment tracking updated');
       refetch();
     } catch (err) {
       toast.error(err.message);
@@ -149,6 +175,16 @@ export default function AdminReturns() {
                     <p className="text-[#65716A]">{r.description}</p>
                     {r.rejectionReason && <p className="text-[#B42318]">Rejection: {r.rejectionReason}</p>}
                     {r.pickupAgent && <p className="text-[#075E4B]">Pickup Agent: {r.pickupAgent.name}</p>}
+                    {r.reverseShipment?.shipmentId && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg bg-[#F1F7F4] border border-[#E4EAE6] p-2">
+                        <span className="font-semibold text-[#075E4B]">Shiprocket Reverse Pickup:</span>
+                        <span className="font-mono">{r.reverseShipment.awbCode || r.reverseShipment.shipmentId}</span>
+                        {r.reverseShipment.courierName && <span>({r.reverseShipment.courierName})</span>}
+                        <span className={`chip !px-2 !py-0.5 text-[10px] ${SHIPMENT_STATUS_COLORS[r.reverseShipment.shipmentStatus] || ''}`}>
+                          {formatShipmentStatus(r.reverseShipment.shipmentStatus)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {r.images?.length > 0 && (
@@ -172,6 +208,15 @@ export default function AdminReturns() {
                     )}
                     {['approved', 'pickup-scheduled'].includes(r.status) && (
                       <>
+                        {!r.reverseShipment?.shipmentId ? (
+                          <button onClick={() => handleCreateReverseShipment(r._id)} disabled={busy} className="btn-outline !py-1.5 !px-3 text-xs text-[#087F65]">
+                            Create Shiprocket Reverse Pickup
+                          </button>
+                        ) : (
+                          <button onClick={() => handleRefreshReverseTracking(r._id)} disabled={busy} className="btn-outline !py-1.5 !px-3 text-xs">
+                            Refresh Reverse Tracking
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setPickupTarget(r);

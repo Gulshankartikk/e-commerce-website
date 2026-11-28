@@ -15,10 +15,13 @@ import {
   IconMenu,
   IconArrowLeft,
   IconRefreshCw,
+  IconTruck,
 } from '../../components/ui/icons.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminProducts from './AdminProducts.jsx';
 import AdminOrders from './AdminOrders.jsx';
+import AdminShipments from './AdminShipments.jsx';
+import AdminShipmentDetails from './AdminShipmentDetails.jsx';
 import AdminReturns from './AdminReturns.jsx';
 import AdminUsers from './AdminUsers.jsx';
 import AdminCoupons from './AdminCoupons.jsx';
@@ -32,6 +35,7 @@ const LINKS = [
   { to: 'evals', icon: IconSparkles, label: 'AI RAG & Evals', roles: ['admin', 'manager'] },
   { to: 'products', icon: IconPackage, label: 'Products', roles: ['admin', 'manager', 'seller'] },
   { to: 'orders', icon: IconShoppingCart, label: 'Orders', roles: ['admin', 'manager'] },
+  { to: 'shipments', icon: IconTruck, label: 'Shipments', roles: ['admin', 'manager'] },
   { to: 'returns', icon: IconRefreshCw, label: 'Returns & Refunds', roles: ['admin', 'manager'] },
   { to: 'users', icon: IconUsers, label: 'Users', roles: ['admin', 'manager'] },
   { to: 'catalog', icon: IconLayers, label: 'Categories & Brands', roles: ['admin', 'manager'] },
@@ -88,6 +92,8 @@ export default function AdminLayout() {
             <Route path="evals" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminEvals />} />
             <Route path="products" element={<AdminProducts />} />
             <Route path="orders" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminOrders />} />
+            <Route path="shipments" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminShipments />} />
+            <Route path="shipments/:orderId" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminShipmentDetails />} />
             <Route path="returns" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminReturns />} />
             <Route path="users" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminUsers />} />
             <Route path="catalog" element={role === 'seller' ? <Navigate to="/admin/products" replace /> : <AdminCatalog />} />

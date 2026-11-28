@@ -1,13 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { IconDownload, IconXCircle, IconCheck, IconTruck, IconRefreshCw } from '../../components/ui/icons.jsx';
+import { IconDownload, IconXCircle, IconCheck, IconTruck, IconRefreshCw, IconExternalLink } from '../../components/ui/icons.jsx';
 import toast from 'react-hot-toast';
 import useFetch from '../../hooks/useFetch.js';
 import api from '../../api/axios.js';
 import Breadcrumbs from '../../components/ui/Breadcrumbs.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
-import { formatPrice, formatDateTime, ORDER_STATUS_STEPS, STATUS_COLORS, imgUrl } from '../../utils/format.js';
+import {
+  formatPrice,
+  formatDate,
+  formatDateTime,
+  ORDER_STATUS_STEPS,
+  STATUS_COLORS,
+  SHIPMENT_STATUS_COLORS,
+  formatShipmentStatus,
+  imgUrl,
+} from '../../utils/format.js';
 
 /** Full order view: status timeline, items, address, totals, invoice, cancel & return request. */
 export default function OrderDetails() {
@@ -134,6 +143,40 @@ export default function OrderDetails() {
           ))}
         </div>
       </div>
+
+      {/* Shiprocket Shipment Summary */}
+      {order.shipment?.shipmentId && (
+        <div className="card-surface mb-6 p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm text-[#202923]">Shipment Tracking</span>
+              <span className={`chip !px-2.5 !py-0.5 text-[11px] ${SHIPMENT_STATUS_COLORS[order.shipment.shipmentStatus] || ''}`}>
+                {formatShipmentStatus(order.shipment.shipmentStatus)}
+              </span>
+            </div>
+            <p className="text-[#65716A]">
+              {order.shipment.courierName && <>Courier: <strong className="text-[#202923]">{order.shipment.courierName}</strong> · </>}
+              {order.shipment.awbCode && <>AWB: <strong className="font-mono text-[#087F65]">{order.shipment.awbCode}</strong> · </>}
+              {order.shipment.estimatedDeliveryDate && <>Est. Delivery: <strong>{formatDate(order.shipment.estimatedDeliveryDate)}</strong></>}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Link to={`/track-order/${order._id}`} className="btn-primary !py-1.5 !px-3 text-xs">
+              <IconTruck size={14} /> Track Progress
+            </Link>
+            {order.shipment.trackingUrl && (
+              <a
+                href={order.shipment.trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-outline !py-1.5 !px-3 text-xs"
+              >
+                Carrier Link <IconExternalLink size={13} />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-3">
         {/* Items */}

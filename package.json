@@ -16,6 +16,7 @@
     "test:unit": "node backend/test/runAllTests.js",
     "test:delivery": "node backend/test/deliveryTests.js",
     "test:p2": "node backend/test/priority2Tests.js",
+    "test:shiprocket": "node backend/test/shiprocketTests.js",
     "test:api": "node backend/test_api.js",
     "test:evals": "npm run test:evals --prefix backend",
     "rag:ingest": "npm run rag:ingest --prefix backend"

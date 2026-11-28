@@ -6,7 +6,7 @@ import api from '../../api/axios.js';
 import Modal from '../../components/ui/Modal.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
-import { formatPrice, formatDate, STATUS_COLORS } from '../../utils/format.js';
+import { formatPrice, formatDate, STATUS_COLORS, SHIPMENT_STATUS_COLORS, formatShipmentStatus } from '../../utils/format.js';
 
 const STATUSES = [
   'pending',
@@ -113,6 +113,7 @@ export default function AdminOrders() {
                 <th className="p-4">Payment</th>
                 <th className="p-4">Total</th>
                 <th className="p-4">Delivery Dispatch</th>
+                <th className="p-4">Shiprocket</th>
                 <th className="p-4">Status</th>
               </tr>
             </thead>
@@ -158,6 +159,21 @@ export default function AdminOrders() {
                             {o.assignedAgent ? 'Reassign' : 'Assign Agent'}
                           </button>
                         )}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-4">
+                    <div className="space-y-1">
+                      <span className={`chip !px-2 !py-0.5 text-[10px] ${SHIPMENT_STATUS_COLORS[o.shipment?.shipmentStatus || 'not_created'] || ''}`}>
+                        {formatShipmentStatus(o.shipment?.shipmentStatus || 'not_created')}
+                      </span>
+                      {o.shipment?.awbCode && (
+                        <p className="font-mono text-[10px] text-[#075E4B]">{o.shipment.awbCode}</p>
+                      )}
+                      <div>
+                        <Link to={`/admin/shipments/${o._id}`} className="text-[11px] font-semibold text-[#087F65] hover:underline">
+                          Manage Shipment →
+                        </Link>
                       </div>
                     </div>
                   </td>

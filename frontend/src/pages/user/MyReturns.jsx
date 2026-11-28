@@ -5,7 +5,7 @@ import useFetch from '../../hooks/useFetch.js';
 import api from '../../api/axios.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import { TableSkeleton } from '../../components/ui/Skeletons.jsx';
-import { formatPrice, formatDateTime, imgUrl } from '../../utils/format.js';
+import { formatPrice, formatDateTime, imgUrl, SHIPMENT_STATUS_COLORS, formatShipmentStatus } from '../../utils/format.js';
 
 const REFUND_BADGE = {
   'Refund Requested': 'bg-amber-50 text-amber-800 border border-amber-200',
@@ -95,6 +95,15 @@ export default function MyReturns() {
                     <p className="text-[#075E4B] font-semibold">
                       Pickup Agent: {r.pickupAgent.name} {r.pickupScheduledAt && `(${formatDateTime(r.pickupScheduledAt)})`}
                     </p>
+                  )}
+                  {r.reverseShipment?.shipmentId && (
+                    <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-[#F1F7F4] border border-[#E4EAE6] px-2.5 py-1">
+                      <span className="font-semibold text-[#075E4B]">Reverse AWB:</span>
+                      <span className="font-mono">{r.reverseShipment.awbCode || r.reverseShipment.shipmentId}</span>
+                      <span className={`chip !px-2 !py-0.5 text-[10px] ${SHIPMENT_STATUS_COLORS[r.reverseShipment.shipmentStatus] || ''}`}>
+                        {formatShipmentStatus(r.reverseShipment.shipmentStatus)}
+                      </span>
+                    </div>
                   )}
                 </div>
               </div>

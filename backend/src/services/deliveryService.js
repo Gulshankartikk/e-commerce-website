@@ -94,15 +94,35 @@ export function emitOrderUpdate(io, order, extra = {}) {
     deliveryAssignmentStatus: order.deliveryAssignmentStatus,
     estimatedDeliveryAt: order.estimatedDeliveryAt,
     trackingMeta: order.trackingMeta,
+    shipment: order.shipment
+      ? {
+          provider: order.shipment.provider,
+          shiprocketOrderId: order.shipment.shiprocketOrderId,
+          shipmentId: order.shipment.shipmentId,
+          awbCode: order.shipment.awbCode,
+          courierName: order.shipment.courierName,
+          trackingUrl: order.shipment.trackingUrl,
+          shipmentStatus: order.shipment.shipmentStatus,
+          pickupStatus: order.shipment.pickupStatus,
+          estimatedDeliveryDate: order.shipment.estimatedDeliveryDate,
+          pickupScheduledDate: order.shipment.pickupScheduledDate,
+          lastTrackingUpdate: order.shipment.lastTrackingUpdate,
+          trackingHistory: order.shipment.trackingHistory || [],
+        }
+      : null,
     deliveredAt: order.deliveredAt,
     updatedAt: new Date().toISOString(),
     ...extra,
   };
   io.to(`order:${order._id}`).emit('order:status', payload);
+  io.to(`order:${order._id}`).emit('orderTrackingUpdated', payload);
   if (order.user) {
-    io.to(`user:${order.user._id || order.user}`).emit('order:status', payload);
+    const uid = String(order.user._id || order.user);
+    io.to(`user:${uid}`).emit('order:status', payload);
+    io.to(`user:${uid}`).emit('orderTrackingUpdated', payload);
   }
   if (order.assignedAgent) {
     io.to(`agent:${order.assignedAgent._id || order.assignedAgent}`).emit('order:status', payload);
   }
+  io.to('staff').emit('orderTrackingUpdated', payload);
 }

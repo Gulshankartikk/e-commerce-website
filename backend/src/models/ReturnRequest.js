@@ -60,6 +60,29 @@ const returnRequestSchema = new mongoose.Schema(
     reviewedAt: { type: Date, default: null },
     deductionAmount: { type: Number, default: 0, min: 0 },
     refundAmount: { type: Number, required: true, min: 0 },
+    reverseShipment: {
+      provider: { type: String, enum: ['shiprocket', 'internal', 'none'], default: 'none' },
+      shiprocketOrderId: { type: String, default: null },
+      shipmentId: { type: String, default: null },
+      awbCode: { type: String, default: null },
+      courierName: { type: String, default: null },
+      courierCompanyId: { type: String, default: null },
+      trackingUrl: { type: String, default: null },
+      shipmentStatus: { type: String, default: 'not_created' },
+      pickupScheduledDate: { type: Date, default: null },
+      lastTrackingUpdate: { type: Date, default: null },
+      lastError: { type: String, default: null },
+      trackingHistory: [
+        {
+          status: String,
+          normalizedStatus: String,
+          activity: String,
+          location: String,
+          timestamp: { type: Date, default: Date.now },
+          eventHash: String,
+        },
+      ],
+    },
     timeline: [
       {
         status: String,
@@ -75,6 +98,8 @@ const returnRequestSchema = new mongoose.Schema(
 
 returnRequestSchema.index({ user: 1, createdAt: -1 });
 returnRequestSchema.index({ order: 1, status: 1 });
+returnRequestSchema.index({ 'reverseShipment.shipmentId': 1 }, { sparse: true });
+returnRequestSchema.index({ 'reverseShipment.awbCode': 1 }, { sparse: true });
 
 export { RETURN_REASONS, RETURN_STATUSES, REFUND_STATUSES };
 export default mongoose.model('ReturnRequest', returnRequestSchema);

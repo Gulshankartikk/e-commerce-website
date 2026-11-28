@@ -28,10 +28,20 @@ export const computeTotals = (cart, deliveryOption = 'standard') => {
   return { itemsPrice, shippingPrice, taxPrice, discount, freeShipping: Boolean(cart.coupon?.freeShipping), totalPrice };
 };
 
-/** Find or create the user's cart. */
+/** Find or create the user's cart (race-safe under concurrent initial requests). */
 const getOrCreateCart = async (userId) => {
   let cart = await Cart.findOne({ user: userId }).populate(CART_POPULATE);
-  if (!cart) cart = await Cart.create({ user: userId, items: [] });
+  if (!cart) {
+    try {
+      cart = await Cart.create({ user: userId, items: [] });
+    } catch (err) {
+      if (err.code === 11000) {
+        cart = await Cart.findOne({ user: userId }).populate(CART_POPULATE);
+      } else {
+        throw err;
+      }
+    }
+  }
   return cart;
 };
 

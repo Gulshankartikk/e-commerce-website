@@ -43,6 +43,12 @@ Pre-seeded credentials are available via `npm run seed`. Use the **1-Click Multi
   - Delivery agents stream live browser Geolocation coordinates (`delivery:location`), persisted in `DeliveryLocation`, updating customer route maps, Haversine ETA, and status timelines in real time.
   - Tracking automatically closes and emits `tracking:stopped` upon OTP-verified delivery.
 
+### 📦 Shiprocket Automated Shipping, AWB & Webhook Tracking
+- **Official Shiprocket API v2 Integration:** Automatic JWT authentication with 9.5-day token caching, timeout/retry resilience, and non-blocking post-payment shipment creation (`orders/create/adhoc`, `courier/assign/awb`, `courier/generate/pickup`).
+- **Admin Shipment Management (`/admin/shipments`):** 10 shipment analytics cards, courier serviceability & rate comparison, manual shipment creation/retry, AWB assignment, pickup scheduling, label generation, tracking refresh, and shipment cancellation.
+- **Webhook & Real-Time Sync:** `x-api-key`-verified Shiprocket webhook receiver (`POST /api/v1/webhooks/logistics` & `POST /api/v1/shiprocket/webhook`) with scan deduplication, out-of-order protection, email/in-app milestone notifications, and Socket.IO `orderTrackingUpdated` broadcasts.
+- **Reverse Return Pickups:** Create and track Shiprocket reverse pickup shipments (`orders/create/return`) directly from `/admin/returns` while keeping return and refund statuses strictly separated. See [`SHIPROCKET_INTEGRATION.md`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/SHIPROCKET_INTEGRATION.md).
+
 ### ↩️ Return & Refund Management
 - **Customer Workflow (`/dashboard/orders/:id` & `/dashboard/returns`):** Submit return requests for `delivered` orders within the 15-day return window with reason selection, description, and up to 4 image uploads; cancel eligible pending requests; track pickup & refund progress.
 - **Refund Policy Enforcement:** ₹0 fee for defective, damaged, or wrong items; ₹100 reverse-shipping deduction for voluntary buyer-remorse returns.
@@ -153,6 +159,7 @@ npm run dev
 |---|---|
 | `npm run test:delivery` | Priority 1 unit tests: order workflow state machine, customer contact privacy masking, 6-digit OTP HMAC verification/expiry/attempts, Socket.IO room authorization, GPS ETA math (**7/7 passed**) |
 | `npm run test:p2` | Priority 2 unit tests: 15-day return eligibility, voluntary vs. defective return deductions, category/product/free-shipping coupons, start-date & per-user limits (**4/4 passed**) |
+| `npm run test:shiprocket` | Shiprocket integration suite: auth token caching & 401 refresh, package dimensions, idempotent shipment/AWB/pickup creation, downtime resilience, webhook `x-api-key` verification & deduplication, cancellation, reverse return pickups |
 | `npm run test:unit` | RAG chunking, 768-d embeddings, cosine similarity, prompt-injection sanitization, citation integrity, and MongoDB RAG retrieval |
 | `npm run test:api` | End-to-end REST API & multi-user integration tests against running backend (`http://127.0.0.1:5000`) |
 | `npm run test:evals` | Automated LLM RAG benchmark & Quality Gate evaluation |
