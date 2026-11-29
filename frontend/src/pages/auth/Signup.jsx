@@ -47,26 +47,26 @@ export default function Signup() {
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Full name</label>
-            <input placeholder="Your full name" className="input-field"
+            <label htmlFor="signup-name" className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Full name</label>
+            <input id="signup-name" autoComplete="name" placeholder="Your full name" className="input-field"
               {...register('name', { required: 'Name is required', minLength: { value: 2, message: 'Name is too short' } })} />
             {errors.name && <p className="mt-1 text-xs text-[#B42318]">{errors.name.message}</p>}
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Email address</label>
-            <input type="email" placeholder="you@example.com" className="input-field"
+            <label htmlFor="signup-email" className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Email address</label>
+            <input id="signup-email" type="email" autoComplete="email" placeholder="you@example.com" className="input-field"
               {...register('email', { required: 'Email is required', pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Enter a valid email' } })} />
             {errors.email && <p className="mt-1 text-xs text-[#B42318]">{errors.email.message}</p>}
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Password</label>
-            <input type="password" placeholder="Min. 8 characters" className="input-field"
+            <label htmlFor="signup-password" className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Password</label>
+            <input id="signup-password" type="password" autoComplete="new-password" placeholder="Min. 8 characters" className="input-field"
               {...register('password', { required: 'Password is required', minLength: { value: 8, message: 'Use at least 8 characters' } })} />
             {errors.password && <p className="mt-1 text-xs text-[#B42318]">{errors.password.message}</p>}
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Confirm password</label>
-            <input type="password" placeholder="Repeat password" className="input-field"
+            <label htmlFor="signup-confirm" className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Confirm password</label>
+            <input id="signup-confirm" type="password" autoComplete="new-password" placeholder="Repeat password" className="input-field"
               {...register('confirm', { validate: (v) => v === watch('password') || 'Passwords do not match' })} />
             {errors.confirm && <p className="mt-1 text-xs text-[#B42318]">{errors.confirm.message}</p>}
           </div>

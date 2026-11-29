@@ -104,17 +104,17 @@ export default function Login() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Email</label>
-            <input type="email" placeholder="you@example.com" className="input-field"
+            <label htmlFor="login-email" className="mb-1.5 block text-xs font-bold uppercase text-[#202923]">Email</label>
+            <input id="login-email" type="email" autoComplete="email" placeholder="you@example.com" className="input-field"
               {...register('email', { required: 'Email is required', pattern: { value: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, message: 'Enter a valid email' } })} />
             {errors.email && <p className="mt-1 text-xs text-[#B42318]">{errors.email.message}</p>}
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-bold uppercase text-[#202923]">Password</label>
+              <label htmlFor="login-password" className="text-xs font-bold uppercase text-[#202923]">Password</label>
               <Link to="/forgot-password" className="text-xs text-[#087F65] hover:underline">Forgot password?</Link>
             </div>
-            <input type="password" placeholder="••••••••" className="input-field"
+            <input id="login-password" type="password" autoComplete="current-password" placeholder="••••••••" className="input-field"
               {...register('password', { required: 'Password is required' })} />
             {errors.password && <p className="mt-1 text-xs text-[#B42318]">{errors.password.message}</p>}
           </div>

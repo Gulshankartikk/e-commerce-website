@@ -27,6 +27,16 @@ function parseJsonResponse(text) {
   return JSON.parse(cleaned);
 }
 
+const LLM_TIMEOUT_MS = 15000;
+
+/** Wrap a promise with a strict timeout so a stalled upstream model call cannot hang the request. */
+function withTimeout(promise, ms = LLM_TIMEOUT_MS) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`Model request timed out after ${ms}ms`)), ms)),
+  ]);
+}
+
 let genAIClient = null;
 function getClient() {
   const key = getApiKey();
@@ -135,7 +145,7 @@ function generateFallbackShoppingReply(userMessage, catalogProducts, retrievedCh
   const unsupportedKeywords = [
     'grocery', 'groceries', 'vegetable', 'fruit', 'car', 'bike', 'motorcycle',
     'laptop', 'macbook', 'flight', 'ticket', 'pet', 'dog food', 'cat food',
-    'medicine', 'pharmacy', 'drug', 'prescription', 'book', 'novel', 'real estate', 'apartment',
+    'medicine', 'medication', 'insulin', 'pharmacy', 'drug', 'prescription', 'book', 'novel', 'real estate', 'apartment',
     'pizza', 'burger', 'airline'
   ];
   const isUnsupported = unsupportedKeywords.some((kw) => lower.includes(kw));
@@ -313,15 +323,18 @@ export async function generateShoppingReply({ userMessage, chatHistory = [], cat
   const genStart = Date.now();
   for (const modelName of modelsToTry) {
     try {
-      response = await client.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          temperature: 0.15,
-        },
-      });
+      response = await withTimeout(
+        client.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            temperature: 0.15,
+          },
+        }),
+        LLM_TIMEOUT_MS
+      );
       activeModelUsed = modelName;
       if (response && response.text) break;
     } catch (err) {
@@ -446,15 +459,18 @@ export async function generateProductComparison({ products }) {
   "verdict": "Clear purchasing recommendation stating who should buy which item"
 }`;
 
-    const response = await client.models.generateContent({
-      model: getPrimaryModelName(),
-      contents: prompt,
-      config: {
-        systemInstruction: 'You are an objective, expert product comparison analyst for FlashShop.',
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
+    const response = await withTimeout(
+      client.models.generateContent({
+        model: getPrimaryModelName(),
+        contents: prompt,
+        config: {
+          systemInstruction: 'You are an objective, expert product comparison analyst for FlashShop.',
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
+      }),
+      LLM_TIMEOUT_MS
+    );
 
     return parseJsonResponse(response.text);
   } catch (err) {
@@ -527,15 +543,18 @@ export async function generateReviewSummary({ product, reviews }) {
   "sampleQuotes": ["1-2 direct quote snippets from the reviews"]
 }`;
 
-    const response = await client.models.generateContent({
-      model: getPrimaryModelName(),
-      contents: prompt,
-      config: {
-        systemInstruction: 'You are an unbiased customer review analyst for FlashShop. Base your summary solely on the provided user reviews.',
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
+    const response = await withTimeout(
+      client.models.generateContent({
+        model: getPrimaryModelName(),
+        contents: prompt,
+        config: {
+          systemInstruction: 'You are an unbiased customer review analyst for FlashShop. Base your summary solely on the provided user reviews.',
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
+      }),
+      LLM_TIMEOUT_MS
+    );
 
     return parseJsonResponse(response.text);
   } catch (err) {

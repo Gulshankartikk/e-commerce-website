@@ -57,7 +57,11 @@ export default function Footer() {
           </div>
           <form onSubmit={subscribe} className="flex w-full max-w-sm gap-2">
             <input
+
+id="newsletter-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email address"

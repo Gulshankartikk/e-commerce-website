@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -15,6 +16,10 @@ export default function Wishlist() {
   const products = wishlist?.products || [];
   const priceDropMap = new Map((alerts?.priceDrops || []).map((a) => [String(a.productId), a]));
   const restockSet = new Set((alerts?.backInStock || []).map((a) => String(a.productId)));
+
+  useEffect(() => {
+    document.title = 'Smart Wishlist — FlashShop';
+  }, []);
 
   if (!products.length) {
     return (
@@ -42,7 +47,7 @@ export default function Wishlist() {
       <Breadcrumbs items={[{ label: 'Wishlist' }]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="section-title !mb-0">
-          Smart Wishlist <span className="text-sm font-normal text-[#65716A]">({products.length} items)</span>
+          Smart Wishlist <span className="text-sm font-normal text-[#65716A]">({products.length} {products.length === 1 ? 'item' : 'items'})</span>
         </h1>
       </div>
 

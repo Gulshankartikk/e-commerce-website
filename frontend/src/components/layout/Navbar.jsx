@@ -155,6 +155,8 @@ export default function Navbar() {
           <form onSubmit={submitSearch} role="search">
             <IconSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#65716A]" />
             <input
+              id="navbar-search"
+              name="search"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setShowSuggestions(true); }}
               onFocus={() => setShowSuggestions(true)}
