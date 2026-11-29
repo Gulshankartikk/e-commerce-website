@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -18,6 +18,10 @@ export default function Cart() {
   const { cart, totals, loading } = useSelector((s) => s.cart);
   const [couponInput, setCouponInput] = useState('');
   const [couponShakeKey, setCouponShakeKey] = useState(0);
+
+  useEffect(() => {
+    document.title = 'Shopping Cart — FlashShop';
+  }, []);
 
   if (!user) {
     return <EmptyState icon={IconShoppingCart} title="Your cart is waiting" message="Sign in to view your cart and continue shopping." ctaText="Sign in" ctaLink="/login" />;
@@ -86,7 +90,7 @@ export default function Cart() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <Breadcrumbs items={[{ label: 'Cart' }]} />
-      <h1 className="section-title mb-6 text-[#202923]">Shopping Cart <span className="text-sm font-normal text-[#65716A]">({activeItems.length} items)</span></h1>
+      <h1 className="section-title mb-6 text-[#202923]">Shopping Cart <span className="text-sm font-normal text-[#65716A]">({activeItems.length} {activeItems.length === 1 ? 'item' : 'items'})</span></h1>
 
       <div className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

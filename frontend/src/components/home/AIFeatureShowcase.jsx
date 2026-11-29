@@ -184,7 +184,7 @@ export default function AIFeatureShowcase({ featuredProducts = [] }) {
                             className="rounded-lg border border-[#E4EAE6] bg-[#F1F7F4] p-2.5 transition-all hover:border-[#087F65]"
                           >
                             <img
-                              src={imgUrl(p.image?.url || p.image)}
+                              src={imgUrl(p.images?.[0]?.url || p.image?.url || p.image)}
                               alt={p.name}
                               className="h-20 w-full rounded-md object-contain bg-white"
                             />

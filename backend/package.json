@@ -7,7 +7,7 @@
   "scripts": {
     "build": "echo 'Backend ready'",
     "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "node --watch-path=src --watch-path=server.js server.js",
     "seed": "node seed/seed.js",
     "rag:ingest": "node seed/seedKnowledge.js",
     "test:evals": "node test/runEvals.js",

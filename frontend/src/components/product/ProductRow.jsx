@@ -44,8 +44,8 @@ export default function ProductRow({ title, subtitle, products, loading, viewAll
           breakpoints={{ 640: { slidesPerView: 3 }, 1024: { slidesPerView: 4 } }}
           className="!pb-2"
         >
-          {(products || []).map((p) => (
-            <SwiperSlide key={p._id} className="h-auto">
+          {(products || []).map((p, idx) => (
+            <SwiperSlide key={p?._id || idx} className="h-auto">
               <ProductCard product={p} />
             </SwiperSlide>
           ))}
