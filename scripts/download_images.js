@@ -46,6 +46,138 @@ const IMAGES = [
     url: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=800&auto=format&fit=crop&q=80',
     dest: 'frontend/public/images/products/haven-lamp.jpg',
   },
+  {
+    url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-cloudwalk.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1551107696-a4b0c5a0d9a2?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-trailblaze.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/nova-airbeat-lite.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/nova-studiomax.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-fitband-s3.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-yogamat.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1552902865-b72c031ac5ea?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-joggers.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1585771724684-38269d6639fd?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-purifier.jpg',
+  },
+  // Electronics (+4)
+  {
+    url: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/nova-boombox-portable-speaker.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1599669454699-248893623440?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/nova-gaming-headset-pro.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-powerbank-20k.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/nova-webcam-4k.jpg',
+  },
+  // Fashion (+6)
+  {
+    url: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-urban-sneakers.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-slipon-loafers.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-bomber-jacket.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-polo-tee.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-denim-jeans.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-daypack-backpack.jpg',
+  },
+  // Home & Living (+7)
+  {
+    url: 'https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-kettle-electric.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-desk-organizer.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-linen-bedsheet.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1602928321679-560bb453f190?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-aroma-diffuser.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-ceramic-mugs.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-wall-clock.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1580301762395-21ce84d00bc6?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/haven-throw-blanket.jpg',
+  },
+  // Sports (+7)
+  {
+    url: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-kettlebell-12kg.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1598289431512-b97b0917affc?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-resistance-bands.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-jump-rope.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-foam-roller.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/pulse-bottle-insulated.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1541625602330-2277a4c46182?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-cycling-gloves.jpg',
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80',
+    dest: 'frontend/public/images/products/stride-gym-duffel.jpg',
+  },
   // Categories
   {
     url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80',

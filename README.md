@@ -44,10 +44,14 @@ Pre-seeded credentials are available via `npm run seed`. Use the **1-Click Multi
   - Tracking automatically closes and emits `tracking:stopped` upon OTP-verified delivery.
 
 ### 📦 Shiprocket Automated Shipping, AWB & Webhook Tracking
-- **Official Shiprocket API v2 Integration:** Automatic JWT authentication with 9.5-day token caching, timeout/retry resilience, and non-blocking post-payment shipment creation (`orders/create/adhoc`, `courier/assign/awb`, `courier/generate/pickup`).
+- **Official Shiprocket API v2 & Built-in Demo Mode:** Automatic JWT authentication with 9.5-day token caching, timeout/retry resilience, auto pickup-location resolution, non-blocking post-payment shipment creation (`orders/create/adhoc`, `courier/assign/awb`, `courier/generate/pickup`), and `SHIPROCKET_DEMO_MODE=true` for instant local/sandbox shipments without external credentials.
 - **Admin Shipment Management (`/admin/shipments`):** 10 shipment analytics cards, courier serviceability & rate comparison, manual shipment creation/retry, AWB assignment, pickup scheduling, label generation, tracking refresh, and shipment cancellation.
 - **Webhook & Real-Time Sync:** `x-api-key`-verified Shiprocket webhook receiver (`POST /api/v1/webhooks/logistics` & `POST /api/v1/shiprocket/webhook`) with scan deduplication, out-of-order protection, email/in-app milestone notifications, and Socket.IO `orderTrackingUpdated` broadcasts.
 - **Reverse Return Pickups:** Create and track Shiprocket reverse pickup shipments (`orders/create/return`) directly from `/admin/returns` while keeping return and refund statuses strictly separated. See [`SHIPROCKET_INTEGRATION.md`](file:///c:/Users/kg872/Desktop/Ecommerce%20Website/SHIPROCKET_INTEGRATION.md).
+
+### 💳 Multi-Gateway Checkout & UPI QR Payments
+- **Razorpay, Stripe, Direct UPI / Card / NetBanking & COD:** Supports live gateway checkouts plus built-in Demo/Sandbox authorization flows (`PAYMENT_DEMO_MODE`).
+- **Scannable UPI QR Code (`UpiQrCard`):** Both **UPI** (toggle between *Scan UPI QR Code* and *Enter UPI ID / VPA*) and **Razorpay Checkout** display a scannable `upi://pay` QR code compatible with GPay, PhonePe, Paytm, and BHIM, alongside Razorpay's native UPI QR block.
 
 ### ↩️ Return & Refund Management
 - **Customer Workflow (`/dashboard/orders/:id` & `/dashboard/returns`):** Submit return requests for `delivered` orders within the 15-day return window with reason selection, description, and up to 4 image uploads; cancel eligible pending requests; track pickup & refund progress.
@@ -80,7 +84,7 @@ flowchart TD
     IO --> Services
 
     Services --> DB[("MongoDB Atlas\nUser, Product, Category, Brand, Cart, Wishlist,\nOrder, DeliveryAgent, DeliveryAssignment, DeliveryLocation,\nReturnRequest, Refund, Coupon, Review, Notification,\nKnowledgeDocument, KnowledgeChunk, AIEvalRun")]
-    Services --> Gemini["Google Gemini API\n(gemini-3.5-flash-lite & gemini-embedding-001)"]
+    Services --> Gemini["Google Gemini API\n(gemini-4-hydrogen / gemini-3.5-flash-lite & gemini-embedding-001)"]
     Services --> Gateways["Payment & Media Gateways\n(Stripe, Razorpay, Cloudinary, Nodemailer)"]
 ```
 
@@ -114,7 +118,7 @@ flowchart TD
 - **Frontend:** React 18, Vite 6, Tailwind CSS, Redux Toolkit, React Router v7, Socket.IO Client, Framer Motion, Lucide Icons (`react-icons/lu`), Recharts, Swiper
 - **Backend:** Node.js, Express.js, MongoDB (Mongoose), Socket.IO, JSON Web Tokens (JWT), bcryptjs, Multer, PDFKit, Nodemailer
 - **Payments & Storage:** Stripe, Razorpay, Cloudinary (with local `/uploads` fallback)
-- **AI & RAG:** Google Gemini API (`gemini-3.5-flash-lite`, `gemini-embedding-001`), MongoDB Atlas Vector Search
+- **AI & RAG:** Google Gemini API (`gemini-4-hydrogen` primary with `gemini-3.5-flash-lite` / `gemini-3.8-flash` / `gemini-flash-latest` fallback, `gemini-embedding-001`), MongoDB Atlas Vector Search with in-memory chunk caching
 
 ---
 
@@ -159,8 +163,8 @@ npm run dev
 |---|---|
 | `npm run test:delivery` | Priority 1 unit tests: order workflow state machine, customer contact privacy masking, 6-digit OTP HMAC verification/expiry/attempts, Socket.IO room authorization, GPS ETA math (**7/7 passed**) |
 | `npm run test:p2` | Priority 2 unit tests: 15-day return eligibility, voluntary vs. defective return deductions, category/product/free-shipping coupons, start-date & per-user limits (**4/4 passed**) |
-| `npm run test:shiprocket` | Shiprocket integration suite: auth token caching & 401 refresh, package dimensions, idempotent shipment/AWB/pickup creation, downtime resilience, webhook `x-api-key` verification & deduplication, cancellation, reverse return pickups |
-| `npm run test:unit` | RAG chunking, 768-d embeddings, cosine similarity, prompt-injection sanitization, citation integrity, and MongoDB RAG retrieval |
+| `npm run test:shiprocket` | Shiprocket integration suite: auth token caching & 401 refresh, package dimensions, idempotent shipment/AWB/pickup creation, downtime resilience, webhook `x-api-key` verification & deduplication, cancellation, reverse return pickups, demo modes (**12/12 passed**) |
+| `npm run test:unit` | RAG chunking, 768-d embeddings, cosine similarity, prompt-injection sanitization, citation integrity, and MongoDB RAG retrieval (**8/8 passed**) |
 | `npm run test:api` | End-to-end REST API & multi-user integration tests against running backend (`http://127.0.0.1:5000`) |
 | `npm run test:evals` | Automated LLM RAG benchmark & Quality Gate evaluation |
 | `npm run build` | Production Vite SPA build (`frontend/dist`) |

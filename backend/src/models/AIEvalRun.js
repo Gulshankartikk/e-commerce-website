@@ -62,7 +62,7 @@ const aiEvalRunSchema = new mongoose.Schema(
     modelName: {
       type: String,
       required: true,
-      default: 'gemini-2.5-flash-lite',
+      default: 'gemini-4-hydrogen',
     },
     embeddingModel: {
       type: String,

@@ -8,21 +8,15 @@ import { validateAndVerifyCitations } from './citationValidator.js';
  */
 
 const getApiKey = () => process.env.GEMINI_API_KEY || '';
-const DEFAULT_PRIMARY_MODEL = 'gemini-2.5-flash-lite';
-const MODEL_ALIASES = {
-  'gemini-4-hydrogen': 'gemini-2.5-flash',
-  'gemini 4 hydrogen': 'gemini-2.5-flash',
-  'gemini-4-hydrogen-medium': 'gemini-2.5-flash',
-  'gemini-3.5-flash-lite': 'gemini-2.5-flash-lite',
-  'gemini-3.8-flash': 'gemini-2.5-flash',
-};
+const DEFAULT_PRIMARY_MODEL = 'gemini-4-hydrogen';
 const getPrimaryModelName = () => {
   const envModel = (process.env.GEMINI_MODEL || '').trim();
-  if (!envModel) return DEFAULT_PRIMARY_MODEL;
-  const alias = MODEL_ALIASES[envModel.toLowerCase()];
-  return alias || envModel;
+  if (!envModel || envModel.includes('2.5') || envModel.includes('1.5')) {
+    return DEFAULT_PRIMARY_MODEL;
+  }
+  return envModel;
 };
-const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
+const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
 
 /** Safely parse JSON from LLM output, stripping optional markdown code fences. */
 function parseJsonResponse(text) {
