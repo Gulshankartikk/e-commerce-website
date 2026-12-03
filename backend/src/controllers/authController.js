@@ -10,18 +10,19 @@ const getFrontendBaseUrl = () =>
 
 /** POST /auth/register — create account + send verification email. */
 export const register = catchAsync(async (req, res, next) => {
-  const { name, email, password, role } = req.body;
-  const existing = await User.findOne({ email });
+  const { name, password, role } = req.body;
+  const email = String(req.body.email || '').toLowerCase().trim();
+  const existing = await User.findOne({ email }).lean();
   if (existing) return next(new AppError('An account with this email already exists', 409));
 
   // Only allow self-registering as user or seller
   const assignedRole = role === 'seller' ? 'seller' : 'user';
-  const user = await User.create({ name, email, password, role: assignedRole });
+  const user = await User.create({ name: String(name || '').trim(), email, password, role: assignedRole });
   const rawToken = user.createToken('emailVerify');
   await user.save({ validateBeforeSave: false });
 
   const verifyUrl = `${getFrontendBaseUrl()}/verify-email/${rawToken}`;
-  await sendEmail({
+  sendEmail({
     to: user.email,
     subject: 'Verify your FlashShop account',
     html: emailTemplate('Welcome to FlashShop ⚡', `Hi ${user.name},<br/>Confirm your email address to activate your account.`, 'Verify Email', verifyUrl),
@@ -32,7 +33,8 @@ export const register = catchAsync(async (req, res, next) => {
 
 /** POST /auth/login */
 export const login = catchAsync(async (req, res, next) => {
-  const { email, password } = req.body;
+  const email = String(req.body.email || '').toLowerCase().trim();
+  const { password } = req.body;
   if (!email || !password) return next(new AppError('Please provide email and password', 400));
 
   const user = await User.findOne({ email }).select('+password');
@@ -45,7 +47,12 @@ export const login = catchAsync(async (req, res, next) => {
 
 /** POST /auth/logout — clear the auth cookie. */
 export const logout = (req, res) => {
-  res.cookie('token', '', { expires: new Date(0), httpOnly: true });
+  res.cookie('token', '', {
+    expires: new Date(0),
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  });
   res.json({ success: true, message: 'Logged out' });
 };
 
@@ -85,13 +92,14 @@ export const resendVerification = catchAsync(async (req, res, next) => {
 
 /** POST /auth/forgot-password */
 export const forgotPassword = catchAsync(async (req, res, next) => {
-  const user = await User.findOne({ email: req.body.email });
+  const email = String(req.body.email || '').toLowerCase().trim();
+  const user = email ? await User.findOne({ email }) : null;
   // Always respond success to avoid leaking which emails exist
   if (user) {
     const rawToken = user.createToken('resetPassword');
     await user.save({ validateBeforeSave: false });
     const resetUrl = `${getFrontendBaseUrl()}/reset-password/${rawToken}`;
-    await sendEmail({
+    sendEmail({
       to: user.email,
       subject: 'Reset your FlashShop password',
       html: emailTemplate('Password reset', `Hi ${user.name},<br/>Click below to set a new password. This link expires in 1 hour.`, 'Reset Password', resetUrl),

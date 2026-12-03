@@ -1,22 +1,25 @@
 import { useNavigate, useParams } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import api from '../../api/axios.js';
+import { setUser } from '../../features/authSlice.js';
 
 /** Set a new password using the emailed token. */
 export default function ResetPassword() {
   const { token } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm();
 
   const onSubmit = async ({ password }) => {
     try {
       const { data } = await api.post(`/auth/reset-password/${token}`, { password });
       localStorage.setItem('lx_token', data.token);
+      if (data.user) dispatch(setUser(data.user));
       toast.success('Password updated! You are signed in.');
-      navigate('/');
-      window.location.reload(); // refresh auth state
+      navigate('/', { replace: true });
     } catch (e) { toast.error(e.message); }
   };
 

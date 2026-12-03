@@ -68,22 +68,26 @@ export const stagingDialog = {
 };
 
 /* 7. Pose-to-Pose — distinct keyframe poses for structured sequences */
+const poseContainerVisible = {
+  opacity: 1,
+  transition: { staggerChildren: 0.06, delayChildren: 0.04 },
+};
 export const poseContainer = {
   hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06, delayChildren: 0.04 },
-  },
+  visible: poseContainerVisible,
+  show: poseContainerVisible,
 };
 
+const poseCardItemVisible = {
+  opacity: 1,
+  y: 0,
+  scale: 1,
+  transition: { type: 'spring', stiffness: 360, damping: 24 },
+};
 export const poseCardItem = {
   hidden: { opacity: 0, y: 22, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { type: 'spring', stiffness: 360, damping: 24 },
-  },
+  visible: poseCardItemVisible,
+  show: poseCardItemVisible,
 };
 
 /* 8. Follow-Through — delayed secondary settle after main element lands */

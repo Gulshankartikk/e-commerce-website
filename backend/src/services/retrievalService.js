@@ -1,5 +1,9 @@
 import KnowledgeChunk from '../models/KnowledgeChunk.js';
 import { getEmbedding, cosineSimilarity } from './embeddingService.js';
+import { getCache, setCache } from '../utils/memoryCache.js';
+
+const CHUNK_CACHE_TTL_MS = 5 * 60 * 1000;
+let atlasVectorUnsupportedUntil = 0;
 
 /**
  * FlashShop Semantic Retrieval Service
@@ -70,65 +74,76 @@ export async function retrieveKnowledgeContext(rawQuery, options = {}) {
   let candidates = [];
   let strategy = 'in_memory_cosine';
 
-  // 2. Try Atlas Vector Search if enabled
-  try {
-    const vectorSearchStage = {
-      $vectorSearch: {
-        index: process.env.ATLAS_VECTOR_INDEX_NAME || 'vector_index',
-        path: 'embedding',
-        queryVector: queryEmbedding,
-        numCandidates: topK * 10,
-        limit: topK * 3,
-      },
-    };
-
-    if (documentType) {
-      vectorSearchStage.$vectorSearch.filter = { documentType };
-    }
-
-    const atlasResults = await KnowledgeChunk.aggregate([
-      vectorSearchStage,
-      {
-        $project: {
-          chunkId: 1,
-          sourceId: 1,
-          title: 1,
-          documentType: 1,
-          url: 1,
-          content: 1,
-          metadata: 1,
-          score: { $meta: 'vectorSearchScore' },
+  // 2. Try Atlas Vector Search if enabled and not recently known unsupported
+  if (Date.now() > atlasVectorUnsupportedUntil) {
+    try {
+      const vectorSearchStage = {
+        $vectorSearch: {
+          index: process.env.ATLAS_VECTOR_INDEX_NAME || 'vector_index',
+          path: 'embedding',
+          queryVector: queryEmbedding,
+          numCandidates: topK * 10,
+          limit: topK * 3,
         },
-      },
-    ]);
+      };
 
-    if (atlasResults && atlasResults.length > 0) {
-      candidates = atlasResults.map((r) => ({
-        chunkId: r.chunkId,
-        sourceId: r.sourceId,
-        title: r.title,
-        documentType: r.documentType,
-        url: r.url,
-        content: r.content,
-        metadata: r.metadata,
-        score: Number(r.score || 0),
-      }));
-      strategy = 'atlas_vector_search';
+      if (documentType) {
+        vectorSearchStage.$vectorSearch.filter = { documentType };
+      }
+
+      const atlasResults = await KnowledgeChunk.aggregate([
+        vectorSearchStage,
+        {
+          $project: {
+            chunkId: 1,
+            sourceId: 1,
+            title: 1,
+            documentType: 1,
+            url: 1,
+            content: 1,
+            metadata: 1,
+            score: { $meta: 'vectorSearchScore' },
+          },
+        },
+      ]);
+
+      if (atlasResults && atlasResults.length > 0) {
+        candidates = atlasResults.map((r) => ({
+          chunkId: r.chunkId,
+          sourceId: r.sourceId,
+          title: r.title,
+          documentType: r.documentType,
+          url: r.url,
+          content: r.content,
+          metadata: r.metadata,
+          score: Number(r.score || 0),
+        }));
+        strategy = 'atlas_vector_search';
+      }
+    } catch {
+      // Atlas Vector Search index not provisioned or unsupported on cluster; skip for 10 min
+      atlasVectorUnsupportedUntil = Date.now() + 10 * 60 * 1000;
+      strategy = 'hybrid_vector_cosine';
     }
-  } catch {
-    // Atlas Vector Search index not provisioned or unsupported on cluster
-    // Fallback automatically to hybrid vector similarity
+  } else {
     strategy = 'hybrid_vector_cosine';
   }
 
-  // 3. Fallback: Hybrid in-memory vector cosine + lexical scoring
+  // 3. Fallback: Hybrid in-memory vector cosine + lexical scoring (cached in memory for speed)
   if (candidates.length === 0) {
-    const filter = { isActive: true };
-    if (documentType) filter.documentType = documentType;
+    const cacheKey = `knowledge:chunks:${documentType || 'all'}`;
+    let allChunks = getCache(cacheKey);
+    if (!allChunks) {
+      const filter = { isActive: true };
+      if (documentType) filter.documentType = documentType;
 
-    const allChunks = await KnowledgeChunk.find(filter)
-      .select('chunkId sourceId title documentType url content metadata embedding')
-      .lean();
+      allChunks = await KnowledgeChunk.find(filter)
+        .select('chunkId sourceId title documentType url content metadata embedding')
+        .lean();
+      if (allChunks.length > 0) {
+        setCache(cacheKey, allChunks, CHUNK_CACHE_TTL_MS);
+      }
+    }
 
     candidates = allChunks.map((chunk) => {
       const cosineSim = cosineSimilarity(queryEmbedding, chunk.embedding);

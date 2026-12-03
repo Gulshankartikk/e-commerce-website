@@ -10,6 +10,7 @@ import {
   generateReviewSummary,
   extractBudgetFromText,
 } from '../services/geminiService.js';
+import { retrieveKnowledgeContext, sanitizeQueryText } from '../services/retrievalService.js';
 
 /**
  * Helper to fetch a relevant subset of catalog products for AI context.
@@ -45,15 +46,32 @@ export const chatWithAssistant = catchAsync(async (req, res, next) => {
   }
 
   const sessionId = providedSessionId || `session_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const trimmedMessage = message.trim();
 
-  // Retrieve grounded catalog items
-  const catalogProducts = await getRelevantCatalog(message);
+  // Retrieve grounded catalog items, RAG knowledge chunks, and (if needed) prior session history in parallel
+  const shouldLoadSession = Boolean(req.user && (!Array.isArray(history) || history.length === 0));
+  const [catalogProducts, preRetrievedResult, existingSession] = await Promise.all([
+    getRelevantCatalog(trimmedMessage),
+    retrieveKnowledgeContext(sanitizeQueryText(trimmedMessage), {
+      topK: 4,
+      similarityThreshold: 0.38,
+    }),
+    shouldLoadSession && providedSessionId
+      ? AIChatSession.findOne({ user: req.user._id, sessionId: providedSessionId }).select('messages').lean()
+      : Promise.resolve(null),
+  ]);
+
+  const effectiveHistory =
+    Array.isArray(history) && history.length > 0
+      ? history
+      : (existingSession?.messages || []).slice(-6).map((m) => ({ role: m.role, content: m.content }));
 
   // Generate grounded AI response
   const aiResult = await generateShoppingReply({
-    userMessage: message.trim(),
-    chatHistory: history,
+    userMessage: trimmedMessage,
+    chatHistory: effectiveHistory,
     catalogProducts,
+    preRetrievedResult,
   });
 
   // Hydrate recommended products from MongoDB

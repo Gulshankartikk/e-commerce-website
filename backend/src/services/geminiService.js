@@ -8,14 +8,21 @@ import { validateAndVerifyCitations } from './citationValidator.js';
  */
 
 const getApiKey = () => process.env.GEMINI_API_KEY || '';
-const getPrimaryModelName = () => {
-  const envModel = process.env.GEMINI_MODEL;
-  if (!envModel || envModel.includes('2.5') || envModel.includes('1.5')) {
-    return 'gemini-3.5-flash-lite';
-  }
-  return envModel;
+const DEFAULT_PRIMARY_MODEL = 'gemini-2.5-flash-lite';
+const MODEL_ALIASES = {
+  'gemini-4-hydrogen': 'gemini-2.5-flash',
+  'gemini 4 hydrogen': 'gemini-2.5-flash',
+  'gemini-4-hydrogen-medium': 'gemini-2.5-flash',
+  'gemini-3.5-flash-lite': 'gemini-2.5-flash-lite',
+  'gemini-3.8-flash': 'gemini-2.5-flash',
 };
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+const getPrimaryModelName = () => {
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  if (!envModel) return DEFAULT_PRIMARY_MODEL;
+  const alias = MODEL_ALIASES[envModel.toLowerCase()];
+  return alias || envModel;
+};
+const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
 
 /** Safely parse JSON from LLM output, stripping optional markdown code fences. */
 function parseJsonResponse(text) {
@@ -27,7 +34,7 @@ function parseJsonResponse(text) {
   return JSON.parse(cleaned);
 }
 
-const LLM_TIMEOUT_MS = 15000;
+const LLM_TIMEOUT_MS = 12000;
 
 /** Wrap a promise with a strict timeout so a stalled upstream model call cannot hang the request. */
 function withTimeout(promise, ms = LLM_TIMEOUT_MS) {
@@ -35,6 +42,36 @@ function withTimeout(promise, ms = LLM_TIMEOUT_MS) {
     promise,
     new Promise((_, reject) => setTimeout(() => reject(new Error(`Model request timed out after ${ms}ms`)), ms)),
   ]);
+}
+
+/** Call Gemini JSON generation across primary and fallback models with timeout protection. */
+async function generateJsonWithFallback(client, { contents, systemInstruction, temperature = 0.2 }) {
+  const modelsToTry = [...new Set([getPrimaryModelName(), ...FALLBACK_MODELS])];
+  let activeModelUsed = getPrimaryModelName();
+
+  for (const modelName of modelsToTry) {
+    try {
+      const response = await withTimeout(
+        client.models.generateContent({
+          model: modelName,
+          contents,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            temperature,
+          },
+        }),
+        LLM_TIMEOUT_MS
+      );
+      activeModelUsed = modelName;
+      if (response && response.text) {
+        return { response, modelUsed: activeModelUsed };
+      }
+    } catch (err) {
+      console.warn(`⚠️ Model ${modelName} call failed:`, err.message);
+    }
+  }
+  return { response: null, modelUsed: activeModelUsed };
 }
 
 let genAIClient = null;
@@ -276,18 +313,18 @@ function generateFallbackShoppingReply(userMessage, catalogProducts, retrievedCh
 /**
  * Main RAG Shopping Assistant with Verified Citations
  */
-export async function generateShoppingReply({ userMessage, chatHistory = [], catalogProducts = [] }) {
+export async function generateShoppingReply({ userMessage, chatHistory = [], catalogProducts = [], preRetrievedResult = null }) {
   const startTime = Date.now();
   const sanitizedUserMessage = sanitizeQueryText(userMessage);
   const budget = extractBudgetFromText(sanitizedUserMessage);
 
-  // 1. Semantic Retrieval over official KnowledgeBase
+  // 1. Semantic Retrieval over official KnowledgeBase (use pre-fetched result when parallelized by controller)
   const retrievalStart = Date.now();
-  const retrievalResult = await retrieveKnowledgeContext(sanitizedUserMessage, {
+  const retrievalResult = preRetrievedResult || await retrieveKnowledgeContext(sanitizedUserMessage, {
     topK: 4,
     similarityThreshold: 0.38,
   });
-  const retrievalLatencyMs = Date.now() - retrievalStart;
+  const retrievalLatencyMs = preRetrievedResult ? (preRetrievedResult.latencyMs || 0) : (Date.now() - retrievalStart);
   const retrievedChunks = retrievalResult.chunks || [];
 
   const client = getClient();
@@ -315,32 +352,12 @@ export async function generateShoppingReply({ userMessage, chatHistory = [], cat
     (budget ? `DETECTED BUDGET CONSTRAINT: Max ₹${budget}\n\n` : '') +
     `Return strictly valid JSON according to your system instruction. Include accurate citation indices and exact chunk IDs for all policy, warranty, and specification statements.`;
 
-  // Try primary model then unique fallback models
-  const modelsToTry = [...new Set([getPrimaryModelName(), ...FALLBACK_MODELS])];
-  let response = null;
-  let activeModelUsed = getPrimaryModelName();
-
   const genStart = Date.now();
-  for (const modelName of modelsToTry) {
-    try {
-      response = await withTimeout(
-        client.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            responseMimeType: 'application/json',
-            temperature: 0.15,
-          },
-        }),
-        LLM_TIMEOUT_MS
-      );
-      activeModelUsed = modelName;
-      if (response && response.text) break;
-    } catch (err) {
-      console.warn(`⚠️ Model ${modelName} call failed:`, err.message);
-    }
-  }
+  const { response, modelUsed: activeModelUsed } = await generateJsonWithFallback(client, {
+    contents: prompt,
+    systemInstruction: SYSTEM_INSTRUCTION,
+    temperature: 0.15,
+  });
   const generationLatencyMs = Date.now() - genStart;
 
   if (!response || !response.text) {
@@ -459,18 +476,12 @@ export async function generateProductComparison({ products }) {
   "verdict": "Clear purchasing recommendation stating who should buy which item"
 }`;
 
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: getPrimaryModelName(),
-        contents: prompt,
-        config: {
-          systemInstruction: 'You are an objective, expert product comparison analyst for FlashShop.',
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      }),
-      LLM_TIMEOUT_MS
-    );
+    const { response } = await generateJsonWithFallback(client, {
+      contents: prompt,
+      systemInstruction: 'You are an objective, expert product comparison analyst for FlashShop.',
+      temperature: 0.2,
+    });
+    if (!response || !response.text) throw new Error('All Gemini models returned empty comparison response');
 
     return parseJsonResponse(response.text);
   } catch (err) {
@@ -543,18 +554,12 @@ export async function generateReviewSummary({ product, reviews }) {
   "sampleQuotes": ["1-2 direct quote snippets from the reviews"]
 }`;
 
-    const response = await withTimeout(
-      client.models.generateContent({
-        model: getPrimaryModelName(),
-        contents: prompt,
-        config: {
-          systemInstruction: 'You are an unbiased customer review analyst for FlashShop. Base your summary solely on the provided user reviews.',
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      }),
-      LLM_TIMEOUT_MS
-    );
+    const { response } = await generateJsonWithFallback(client, {
+      contents: prompt,
+      systemInstruction: 'You are an unbiased customer review analyst for FlashShop. Base your summary solely on the provided user reviews.',
+      temperature: 0.2,
+    });
+    if (!response || !response.text) throw new Error('All Gemini models returned empty review summary response');
 
     return parseJsonResponse(response.text);
   } catch (err) {

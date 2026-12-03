@@ -17,7 +17,7 @@ export const protect = catchAsync(async (req, res, next) => {
   } catch {
     return next(new AppError('Session expired. Please log in again', 401));
   }
-  const user = await User.findById(decoded.id);
+  const user = await User.findById(decoded.id).lean();
   if (!user) return next(new AppError('Account no longer exists', 401));
   if (user.isBlocked) return next(new AppError('Your account has been blocked. Contact support', 403));
   req.user = user;
@@ -39,7 +39,7 @@ export const optionalAuth = async (req, res, next) => {
     if (!token && req.headers.authorization?.startsWith('Bearer ')) token = req.headers.authorization.split(' ')[1];
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id);
+      const user = await User.findById(decoded.id).lean();
       if (user && !user.isBlocked) req.user = user;
     }
   } catch {

@@ -2,6 +2,7 @@ import KnowledgeDocument from '../models/KnowledgeDocument.js';
 import KnowledgeChunk from '../models/KnowledgeChunk.js';
 import { chunkDocumentText } from '../utils/chunking.js';
 import { getEmbeddingsBatch } from './embeddingService.js';
+import { invalidateCacheByPrefix } from '../utils/memoryCache.js';
 
 /**
  * FlashShop Canonical Knowledge Documents Corpus
@@ -407,6 +408,7 @@ export async function ingestDocument(docData) {
 
   doc.chunkCount = chunkDocs.length;
   await doc.save();
+  invalidateCacheByPrefix('knowledge:chunks:');
 
   return { document: doc, chunkCount: chunkDocs.length };
 }

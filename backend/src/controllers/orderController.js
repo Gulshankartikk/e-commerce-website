@@ -32,7 +32,11 @@ export const buildOrderFromCart = async (user, { addressId, deliveryOption = 'st
   const active = cart?.items.filter((i) => !i.savedForLater && i.product && i.product.isActive) || [];
   if (!active.length) throw new AppError('Your cart is empty', 400);
 
-  const address = user.addresses.id(addressId);
+  const address = typeof user.addresses?.id === 'function'
+    ? user.addresses.id(addressId)
+    : Array.isArray(user.addresses)
+    ? user.addresses.find((a) => String(a._id) === String(addressId))
+    : null;
   if (!address) throw new AppError('Please select a valid delivery address', 400);
 
   // Stock validation
@@ -57,7 +61,7 @@ export const buildOrderFromCart = async (user, { addressId, deliveryOption = 'st
       orderNumber: makeOrderNumber(),
       user: user._id,
       items,
-      shippingAddress: address.toObject(),
+      shippingAddress: typeof address.toObject === 'function' ? address.toObject() : { ...address },
       deliveryOption,
       paymentMethod,
       couponCode: cart.coupon?.code || null,

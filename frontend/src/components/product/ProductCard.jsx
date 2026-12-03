@@ -87,8 +87,7 @@ function ProductCard({ product }) {
     <motion.div
       layout
       initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-20px' }}
+      animate={{ opacity: 1, y: 0 }}
       transition={SNAPPY_SPRING}
       className="group relative flex h-full flex-col overflow-hidden rounded-[12px] border border-[#E4EAE6] bg-white shadow-[0_4px_18px_rgba(21,61,43,0.06)] transition-all duration-200 hover:-translate-y-1 hover:z-10 hover:border-[#087F65]/50 hover:shadow-[0_12px_28px_rgba(21,61,43,0.14)]"
     >

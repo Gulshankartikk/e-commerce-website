@@ -30,8 +30,7 @@ export default function CategoryGrid({ categories, loading }) {
         <motion.div
           variants={poseContainer}
           initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: '-30px' }}
+          animate="show"
           className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
         >
           {(categories || []).map((cat) => (

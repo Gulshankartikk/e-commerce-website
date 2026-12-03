@@ -12,34 +12,49 @@ import DeliveryRoute from './components/layout/DeliveryRoute.jsx';
 import PageLoader from './components/ui/PageLoader.jsx';
 import QuickViewModal from './components/product/QuickViewModal.jsx';
 
+/** Retry lazy chunk imports once (handles stale CDN hashes after a new deploy). */
+const lazyRetry = (importer) =>
+  lazy(() =>
+    importer().catch((err) => {
+      const key = 'fs_chunk_retry';
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        window.location.reload();
+        return new Promise(() => {});
+      }
+      sessionStorage.removeItem(key);
+      throw err;
+    })
+  );
+
 /* ---------- Code-split pages ---------- */
-const Home = lazy(() => import('./pages/Home.jsx'));
-const Products = lazy(() => import('./pages/Products.jsx'));
-const ProductDetails = lazy(() => import('./pages/ProductDetails.jsx'));
-const Cart = lazy(() => import('./pages/Cart.jsx'));
-const Wishlist = lazy(() => import('./pages/Wishlist.jsx'));
-const Checkout = lazy(() => import('./pages/Checkout.jsx'));
-const OrderSuccess = lazy(() => import('./pages/OrderSuccess.jsx'));
-const Compare = lazy(() => import('./pages/Compare.jsx'));
-const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+const Home = lazyRetry(() => import('./pages/Home.jsx'));
+const Products = lazyRetry(() => import('./pages/Products.jsx'));
+const ProductDetails = lazyRetry(() => import('./pages/ProductDetails.jsx'));
+const Cart = lazyRetry(() => import('./pages/Cart.jsx'));
+const Wishlist = lazyRetry(() => import('./pages/Wishlist.jsx'));
+const Checkout = lazyRetry(() => import('./pages/Checkout.jsx'));
+const OrderSuccess = lazyRetry(() => import('./pages/OrderSuccess.jsx'));
+const Compare = lazyRetry(() => import('./pages/Compare.jsx'));
+const NotFound = lazyRetry(() => import('./pages/NotFound.jsx'));
 
-const Login = lazy(() => import('./pages/auth/Login.jsx'));
-const Signup = lazy(() => import('./pages/auth/Signup.jsx'));
-const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword.jsx'));
-const ResetPassword = lazy(() => import('./pages/auth/ResetPassword.jsx'));
-const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail.jsx'));
+const Login = lazyRetry(() => import('./pages/auth/Login.jsx'));
+const Signup = lazyRetry(() => import('./pages/auth/Signup.jsx'));
+const ForgotPassword = lazyRetry(() => import('./pages/auth/ForgotPassword.jsx'));
+const ResetPassword = lazyRetry(() => import('./pages/auth/ResetPassword.jsx'));
+const VerifyEmail = lazyRetry(() => import('./pages/auth/VerifyEmail.jsx'));
 
-const Dashboard = lazy(() => import('./pages/user/Dashboard.jsx'));
-const OrderDetails = lazy(() => import('./pages/user/OrderDetails.jsx'));
-const OrderTracking = lazy(() => import('./pages/user/OrderTracking.jsx'));
+const Dashboard = lazyRetry(() => import('./pages/user/Dashboard.jsx'));
+const OrderDetails = lazyRetry(() => import('./pages/user/OrderDetails.jsx'));
+const OrderTracking = lazyRetry(() => import('./pages/user/OrderTracking.jsx'));
 
-const AdminLayout = lazy(() => import('./pages/admin/AdminLayout.jsx'));
-const DeliveryLogin = lazy(() => import('./pages/delivery/DeliveryLogin.jsx'));
-const DeliveryLayout = lazy(() => import('./pages/delivery/DeliveryLayout.jsx'));
+const AdminLayout = lazyRetry(() => import('./pages/admin/AdminLayout.jsx'));
+const DeliveryLogin = lazyRetry(() => import('./pages/delivery/DeliveryLogin.jsx'));
+const DeliveryLayout = lazyRetry(() => import('./pages/delivery/DeliveryLayout.jsx'));
 
-const StaticPage = lazy(() => import('./pages/static/StaticPage.jsx'));
-const Contact = lazy(() => import('./pages/static/Contact.jsx'));
-const FAQ = lazy(() => import('./pages/static/FAQ.jsx'));
+const StaticPage = lazyRetry(() => import('./pages/static/StaticPage.jsx'));
+const Contact = lazyRetry(() => import('./pages/static/Contact.jsx'));
+const FAQ = lazyRetry(() => import('./pages/static/FAQ.jsx'));
 
 /** Scroll to top on route change. */
 function ScrollToTop() {

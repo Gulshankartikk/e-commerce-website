@@ -340,7 +340,7 @@ export async function runEvaluationSuite(options = {}) {
       runId,
       datasetVersion: datasetJson.version,
       promptVersion: 'system_rag_v1',
-      modelName: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      modelName: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
       embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001',
       triggeredBy,
       triggerType,

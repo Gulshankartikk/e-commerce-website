@@ -124,9 +124,14 @@ export default function AIChatDrawer() {
     setLoading(true);
 
     try {
+      const recentHistory = messages.slice(-6).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
       const { data } = await api.post('/ai/chat', {
         message: textToSend,
         sessionId: sessionId || undefined,
+        history: recentHistory,
       });
 
       if (data.sessionId && data.sessionId !== sessionId) {
@@ -164,6 +169,9 @@ export default function AIChatDrawer() {
     localStorage.removeItem('fs_ai_chat');
     localStorage.removeItem('fs_ai_session');
     setSessionId('');
+    if (user) {
+      api.delete('/ai/history').catch(() => {});
+    }
     toast.success('Conversation cleared');
   };
 

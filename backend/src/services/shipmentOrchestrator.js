@@ -6,6 +6,7 @@ import AppError from '../utils/AppError.js';
 import { emitOrderUpdate, isValidOrderTransition } from './deliveryService.js';
 import {
   getShiprocketConfig,
+  getPickupLocations,
   createAdhocShiprocketOrder,
   assignShiprocketAwb,
   scheduleShiprocketPickup,
@@ -113,7 +114,7 @@ export function buildShiprocketAdhocPayload(order, productMap, dimensions, { pic
     billing_address: addr.line1 || 'Address Line 1',
     billing_address_2: addr.line2 || '',
     billing_city: addr.city || '',
-    billing_pincode: String(addr.pincode || ''),
+    billing_pincode: String(addr.pincode || '').replace(/\D/g, '').slice(0, 6),
     billing_state: addr.state || '',
     billing_country: addr.country || 'India',
     billing_email: order.user?.email || 'customer@flashshop.com',
@@ -123,7 +124,7 @@ export function buildShiprocketAdhocPayload(order, productMap, dimensions, { pic
     payment_method: paymentMethod,
     shipping_charges: Number(order.shippingPrice || 0),
     total_discount: Number(order.discount || 0),
-    sub_total: Number(order.itemsPrice || order.totalPrice || 0),
+    sub_total: Math.max(1, Number(order.itemsPrice || order.totalPrice || 1)),
     length: dimensions.lengthCm,
     breadth: dimensions.breadthCm,
     height: dimensions.heightCm,
@@ -253,8 +254,26 @@ export async function createShipmentForOrder(
 
   try {
     const { productMap, dimensions } = await calculatePackageMetrics(order);
-    const payload = buildShiprocketAdhocPayload(order, productMap, dimensions, { pickupLocation });
-    const srRes = await createAdhocShiprocketOrder(payload);
+    let payload = buildShiprocketAdhocPayload(order, productMap, dimensions, { pickupLocation });
+    let srRes;
+    try {
+      srRes = await createAdhocShiprocketOrder(payload);
+    } catch (createErr) {
+      const msg = String(createErr.message || '').toLowerCase();
+      if (!pickupLocation && (msg.includes('pickup') || msg.includes('address'))) {
+        const locData = await getPickupLocations().catch(() => null);
+        const locations = locData?.data?.shipping_address || locData?.shipping_address || [];
+        const fallbackPickup = locations.find((l) => l.pickup_location)?.pickup_location;
+        if (fallbackPickup && fallbackPickup !== payload.pickup_location) {
+          payload = { ...payload, pickup_location: fallbackPickup };
+          srRes = await createAdhocShiprocketOrder(payload);
+        } else {
+          throw createErr;
+        }
+      } else {
+        throw createErr;
+      }
+    }
 
     const srOrderId = srRes?.order_id != null ? String(srRes.order_id) : null;
     const shipmentId = srRes?.shipment_id != null ? String(srRes.shipment_id) : null;
