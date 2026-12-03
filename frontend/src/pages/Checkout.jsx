@@ -18,6 +18,7 @@ import useFetch from '../hooks/useFetch.js';
 import { fetchCart } from '../features/cartSlice.js';
 import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
 import Modal from '../components/ui/Modal.jsx';
+import UpiQrCard from '../components/ui/UpiQrCard.jsx';
 import { formatPrice } from '../utils/format.js';
 
 /** Load the Razorpay checkout script on demand. */
@@ -65,6 +66,7 @@ export default function Checkout() {
   const [addressModal, setAddressModal] = useState(false);
 
   // Payment method detail inputs (sensitive PAN/CVV validated locally, never transmitted)
+  const [upiMode, setUpiMode] = useState('qr'); // 'qr' | 'vpa'
   const [upiId, setUpiId] = useState('');
   const [cardForm, setCardForm] = useState({ holder: '', number: '', expiry: '', cvv: '' });
   const [bankCode, setBankCode] = useState('HDFC');
@@ -116,6 +118,7 @@ export default function Checkout() {
   const launchRazorpayCheckout = async (rzpData) => {
     const ok = await loadRazorpay();
     if (!ok) throw new Error('Could not load Razorpay. Check your connection');
+    const selectedAddrObj = addresses.find((a) => a._id === selectedAddress);
     const rzp = new window.Razorpay({
       key: rzpData.keyId,
       amount: rzpData.amount,
@@ -123,7 +126,23 @@ export default function Checkout() {
       name: 'FlashShop',
       description: `Order ${rzpData.orderNumber || ''} payment`,
       order_id: rzpData.razorpayOrderId,
-      prefill: { name: user.name, email: user.email },
+      prefill: {
+        name: user.name,
+        email: user.email,
+        contact: selectedAddrObj?.phone || user.phone || '',
+      },
+      config: {
+        display: {
+          blocks: {
+            upi: {
+              name: 'Pay via UPI / QR Code',
+              instruments: [{ method: 'upi' }],
+            },
+          },
+          sequence: ['block.upi'],
+          preferences: { show_default_blocks: true },
+        },
+      },
       theme: { color: '#087F65' },
       handler: async (resp) => {
         try {
@@ -142,6 +161,9 @@ export default function Checkout() {
   /** Validate direct online method inputs before submitting. */
   const buildDirectPaymentPayload = () => {
     if (payment === 'upi') {
+      if (upiMode === 'qr') {
+        return { method: 'upi', paymentDetails: { upiId: 'qrscan@upi' } };
+      }
       const trimmed = upiId.trim();
       if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(trimmed)) {
         toast.error('Please enter a valid UPI ID (e.g. rahul@okaxis)');
@@ -439,32 +461,77 @@ export default function Checkout() {
                       <span className={`h-4 w-4 rounded-full border-2 ${selected ? 'border-[#087F65] bg-[#087F65]' : 'border-[#E4EAE6]'}`} />
                     </button>
 
-                    {/* UPI details */}
+                    {/* UPI details (QR Scan + VPA ID) */}
                     {selected && opt.id === 'upi' && (
-                      <div className="border-t border-[#DDEBE3] px-4 pb-4 pt-3 space-y-2.5">
-                        <label className="block text-xs font-semibold text-[#202923]">Enter UPI ID / VPA</label>
-                        <div className="flex flex-wrap gap-2">
-                          <input
-                            type="text"
-                            placeholder="yourname@okaxis"
-                            value={upiId}
-                            onChange={(e) => setUpiId(e.target.value)}
-                            className="input-field flex-1 min-w-[200px] !py-2 text-sm bg-white"
-                          />
-                          {['@okaxis', '@ybl', '@paytm'].map((suffix) => (
-                            <button
-                              key={suffix}
-                              type="button"
-                              onClick={() => {
-                                const base = (upiId.split('@')[0] || user?.name?.toLowerCase().replace(/\s+/g, '') || 'flashshop').trim();
-                                setUpiId(`${base}${suffix}`);
-                              }}
-                              className="rounded-lg border border-[#DDEBE3] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#075E4B] hover:bg-[#EAF4EF]"
-                            >
-                              {suffix}
-                            </button>
-                          ))}
+                      <div className="border-t border-[#DDEBE3] px-4 pb-4 pt-3 space-y-3">
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setUpiMode('qr')}
+                            className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              upiMode === 'qr'
+                                ? 'border-[#087F65] bg-[#087F65] text-white'
+                                : 'border-[#DDEBE3] bg-white text-[#202923] hover:bg-[#EAF4EF]'
+                            }`}
+                          >
+                            Scan UPI QR Code
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setUpiMode('vpa')}
+                            className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              upiMode === 'vpa'
+                                ? 'border-[#087F65] bg-[#087F65] text-white'
+                                : 'border-[#DDEBE3] bg-white text-[#202923] hover:bg-[#EAF4EF]'
+                            }`}
+                          >
+                            Enter UPI ID / VPA
+                          </button>
                         </div>
+
+                        {upiMode === 'qr' ? (
+                          <UpiQrCard amount={deliveryTotals?.totalPrice || 0} orderNumber="CHECKOUT" />
+                        ) : (
+                          <div className="space-y-2">
+                            <label className="block text-xs font-semibold text-[#202923]">Enter UPI ID / VPA</label>
+                            <div className="flex flex-wrap gap-2">
+                              <input
+                                type="text"
+                                placeholder="yourname@okaxis"
+                                value={upiId}
+                                onChange={(e) => setUpiId(e.target.value)}
+                                className="input-field flex-1 min-w-[200px] !py-2 text-sm bg-white"
+                              />
+                              {['@okaxis', '@ybl', '@paytm'].map((suffix) => (
+                                <button
+                                  key={suffix}
+                                  type="button"
+                                  onClick={() => {
+                                    const base = (upiId.split('@')[0] || user?.name?.toLowerCase().replace(/\s+/g, '') || 'flashshop').trim();
+                                    setUpiId(`${base}${suffix}`);
+                                  }}
+                                  className="rounded-lg border border-[#DDEBE3] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#075E4B] hover:bg-[#EAF4EF]"
+                                >
+                                  {suffix}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Razorpay UPI QR Preview */}
+                    {selected && opt.id === 'razorpay' && (
+                      <div className="border-t border-[#DDEBE3] px-4 pb-4 pt-3 space-y-2.5">
+                        <UpiQrCard
+                          amount={deliveryTotals?.totalPrice || 0}
+                          orderNumber="RAZORPAY"
+                          label="Razorpay Instant UPI QR"
+                        />
+                        <p className="text-[11px] text-center text-[#65716A]">
+                          Click Place Order to pay via Razorpay UPI QR, GPay, PhonePe, Cards, or NetBanking.
+                        </p>
                       </div>
                     )}
 
@@ -615,9 +682,19 @@ export default function Checkout() {
               </div>
             </div>
 
+            {['upi', 'razorpay'].includes(pendingSandboxPay.method) && (
+              <UpiQrCard
+                amount={pendingSandboxPay.amount}
+                orderNumber={pendingSandboxPay.orderNumber}
+                label={pendingSandboxPay.method === 'razorpay' ? 'Razorpay UPI QR Payment' : 'Scan UPI QR to Pay'}
+              />
+            )}
+
             <p className="text-xs text-[#65716A]">
               {pendingSandboxPay.method === 'upi'
-                ? 'Approve the simulated UPI collect request below to complete your order.'
+                ? 'Scan the UPI QR code above or approve the simulated UPI request to complete your order.'
+                : pendingSandboxPay.method === 'razorpay'
+                ? 'Scan the Razorpay UPI QR code above or click Authorize & Pay to complete demo checkout.'
                 : pendingSandboxPay.method === 'card'
                 ? 'Complete simulated 3D Secure verification to authorize your card payment.'
                 : 'Confirm simulated Net Banking authorization to complete your order.'}

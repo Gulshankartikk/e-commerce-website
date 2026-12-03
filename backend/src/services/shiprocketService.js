@@ -45,15 +45,15 @@ export function getShiprocketConfig() {
   const pickupPincode = (process.env.SHIPROCKET_PICKUP_PINCODE || process.env.SHIPROCKET_WAREHOUSE_PINCODE || '400001').trim();
   const webhookToken = (process.env.SHIPROCKET_WEBHOOK_TOKEN || '').trim();
   const autoCreate = String(process.env.SHIPROCKET_AUTO_CREATE ?? 'true').toLowerCase() !== 'false';
+  const demoMode = String(process.env.SHIPROCKET_DEMO_MODE || 'false').toLowerCase() === 'true';
   const hasRealCredentials = Boolean(email && password);
-  const demoMode = !hasRealCredentials && String(process.env.SHIPROCKET_DEMO_MODE || 'false').toLowerCase() === 'true';
 
-  const configured = hasRealCredentials || demoMode;
+  const configured = demoMode || hasRealCredentials;
   return {
     configured,
     demoMode,
-    email: hasRealCredentials ? email : demoMode ? 'demo-api@flashshop.local' : '',
-    password: hasRealCredentials ? password : demoMode ? 'demo-mode-active' : '',
+    email: demoMode ? 'demo-api@flashshop.local' : hasRealCredentials ? email : '',
+    password: demoMode ? 'demo-mode-active' : hasRealCredentials ? password : '',
     baseUrl,
     pickupLocation,
     pickupPincode,
