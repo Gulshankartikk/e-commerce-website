@@ -69,6 +69,18 @@ export const getCart = catchAsync(async (req, res) => {
   respond(res, cart, req.query.delivery);
 });
 
+/** Retry a cart mutation if Mongoose throws VersionError under rapid concurrent clicks. */
+const withVersionRetry = async (fn, maxRetries = 2) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err.name === 'VersionError' && attempt < maxRetries) continue;
+      throw err;
+    }
+  }
+};
+
 /** POST /cart — add item (or bump quantity if same product+variant). */
 export const addToCart = catchAsync(async (req, res, next) => {
   const { productId, quantity = 1, variant = {} } = req.body;
@@ -76,31 +88,34 @@ export const addToCart = catchAsync(async (req, res, next) => {
   const addQty = Math.floor(Number(quantity));
   if (!Number.isFinite(addQty) || addQty < 1) return next(new AppError('Quantity must be at least 1', 400));
 
-  const product = await Product.findById(productId);
+  const product = await Product.findById(productId).lean();
   if (!product || !product.isActive) return next(new AppError('Product is unavailable', 404));
   if (product.stock < 1) return next(new AppError('Product is out of stock', 400));
 
-  const cart = await getOrCreateCart(req.user._id);
-  const existing = cart.items.find(
-    (i) =>
-      i.product &&
-      String(i.product._id || i.product) === String(productId) &&
-      (i.variant?.color || '') === (variant.color || '') &&
-      (i.variant?.size || '') === (variant.size || '') &&
-      !i.savedForLater
-  );
-  const newQty = (existing?.quantity || 0) + addQty;
-  if (newQty > product.stock) return next(new AppError(`Only ${product.stock} left in stock`, 400));
-  if (newQty > 100) return next(new AppError('Maximum 100 units per product', 400));
+  const cart = await withVersionRetry(async () => {
+    const c = await getOrCreateCart(req.user._id);
+    const existing = c.items.find(
+      (i) =>
+        i.product &&
+        String(i.product._id || i.product) === String(productId) &&
+        (i.variant?.color || '') === (variant.color || '') &&
+        (i.variant?.size || '') === (variant.size || '') &&
+        !i.savedForLater
+    );
+    const newQty = (existing?.quantity || 0) + addQty;
+    if (newQty > product.stock) throw new AppError(`Only ${product.stock} left in stock`, 400);
+    if (newQty > 100) throw new AppError('Maximum 100 units per product', 400);
 
-  if (existing) existing.quantity = newQty;
-  else cart.items.push({ product: productId, quantity: addQty, variant });
-  await cart.save();
-  await cart.populate(CART_POPULATE);
-  if (cart.coupon?.code) {
-    await syncCoupon(cart);
-    await cart.save();
-  }
+    if (existing) existing.quantity = newQty;
+    else c.items.push({ product: productId, quantity: addQty, variant });
+    await c.save();
+    await c.populate(CART_POPULATE);
+    if (c.coupon?.code) {
+      await syncCoupon(c);
+      await c.save();
+    }
+    return c;
+  });
   respond(res, cart);
 });
 

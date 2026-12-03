@@ -19,6 +19,7 @@ export const errorHandler = (err, req, res, next) => {
   }
   if (err.name === 'JsonWebTokenError') error = new AppError('Invalid token. Please log in again', 401);
   if (err.name === 'TokenExpiredError') error = new AppError('Session expired. Please log in again', 401);
+  if (err.name === 'VersionError') error = new AppError('Concurrent update detected. Please try again', 409);
   if (err.name === 'MulterError') error = new AppError(err.code === 'LIMIT_FILE_SIZE' ? 'Image must be under 20MB' : err.message, 400);
 
   const statusCode = error.statusCode || 500;
